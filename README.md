@@ -25,6 +25,11 @@ Arduino Uno R3 + [Shield Arduino controllo Servo RC](https://futuranet.it/prodot
 - Sensore termico: MLX90640, sensore termico 32x24, FOV 110x75 deg. 
 Scelto perchè bilanciato in risoluzione/prezzo.
 - Puntatore laser: KY-008, molto economico e integra un sistema di alimentazione e controllo divisi (pin: 5V,GND,Segnale). Abbastanza potente per essere visibile di giorno, ma non pericoloso.
-- Motori: Servo 5V MG995: classici servo con buona potenza.
+- Motori: Servo 5V MG995: classici servo con buona potenza, 5V.
 
-
+### Altre scelte
+- La comunicazione tra esp32 e Arduino avviene attraverso un Logic Level Translator perchè le board hanno tensioni di funzionamento diverse.
+- La comunicazione avviene tramite UART (Seriale) a 9600 baud, su arduino tramite i pin 0 e 1, su esp tramite Serial1 (pin a scelta). Su ESP la serial default è mantenuta per utilizzo di debug.
+- Il buzzer scelto è di tipo passivo, necessario per poter riprodurre diverse frequenze per gli effetti audio.
+- Il buzzer per gli effetti audio viene gestito tramite transistor 2n2222 per permettere un volume più alto che quello ottenibile dai GPIO (che richiedono una resistenza più alta per limitare i mA).
+- Per semplificare la struttura per la mira, mi sto basando su un kit arduino per braccio robotico, smontato e ricostruito per essere usato come torretta.
