@@ -33,3 +33,40 @@ Scelto perchè bilanciato in risoluzione/prezzo.
 - Il buzzer scelto è di tipo passivo, necessario per poter riprodurre diverse frequenze per gli effetti audio.
 - Il buzzer per gli effetti audio viene gestito tramite transistor 2n2222 per permettere un volume più alto che quello ottenibile dai GPIO (che richiedono una resistenza più alta per limitare i mA).
 - Per semplificare la struttura per la mira, mi sto basando su un kit arduino per braccio robotico, smontato e ricostruito per essere usato come torretta.
+
+
+
+ <details><summary>Schema dei collegamenti elettrici</summary>
+
+ I numeri dei pin non sono definitivi, ma rispettano i pin utilizzati durante il testing.
+ ![schema connessioni](images/connections.png)
+</details>
+
+
+## Comunicazione tra schede
+
+La comunicazione si basa sull'invio da parte dell'esp32 di "pacchetti" formati da un singolo byte, l'Arduino tratterà ogni byte ricevuto come un messaggio.
+Il movimento è definito come offset dalla posizione corrente.
+
+Il formato del messaggio è:
+
+bits: 0 1 2 3 4 5 6 7 
+
+- bit 0 e 1: usati per checksum   (bit 0 per checksum bit pari, bit 1 per checksum bit dispari)
+- bit 2,3,4: movimento verticale 
+- bit 5,6,7: movimento orizzontale
+
+Il movimento (3 bit è definito come segue):
+- 000: no movimento
+- 111: reset a posizione iniziale
+- 001-011: movimento "positivo" di 1-3 posizioni
+- 100-110: movimento "negativo" di 1-3 posizioni
+
+Arduino non invia mai messaggi.
+
+Esempi: 
+- messaggio 00 000 000: non fa nulla
+- messaggio 11 111 111: resetta a default
+- messaggio 10 001 101: movimento +1 verticale (in alto), -2 orizzontale (sinistra)
+
+Il checksum è necessario per limitare messaggi casuali inviati dall'esp durante l'avvio.
