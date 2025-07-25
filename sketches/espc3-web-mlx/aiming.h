@@ -59,8 +59,8 @@ char offsetToMsg(movement m) {
   return c;                  //c: 00xxxyyy;  checksum calcolato all'invio.
 }
 
-#define KER_W 3
-#define KER_H 3
+#define KER_W 5
+#define KER_H 5
 inline int kerTot(float kernel[KER_W][KER_H], int w, int h, int sx, int sy) {
   float a = 0;
   for (int x = sx; x < w; x++) {
@@ -73,9 +73,11 @@ inline int kerTot(float kernel[KER_W][KER_H], int w, int h, int sx, int sy) {
 
 void applyBlur(float* frame, float* blurred) {
   float kernel[KER_W][KER_H] = {
-    { 1.0f, 1.0f, 1.0f },
-    { 1.0f, 2.0f, 1.0f },
-    { 1.0f, 1.0f, 1.0f }
+    { 2.0f, 2.0f, 2.0f, 2.0f, 2.0f },
+    { 2.0f, 3.0f, 3.0f, 3.0f, 2.0f },
+    { 2.0f, 3.0f, 3.0f, 3.0f, 2.0f },
+    { 2.0f, 3.0f, 3.0f, 3.0f, 2.0f },
+    { 2.0f, 2.0f, 2.0f, 2.0f, 2.0f },
   };
   //float tot = kerTot(kernel, KER_W, KER_H, 0, 0);
   for (int i = 0; i < IMG_H; i++) {
