@@ -5,16 +5,20 @@
 #include <WiFi.h>
 #include <ESPAsyncWebServer.h>
 
-#include "webpage.h"
-#include "aiming.h"
-
-Adafruit_MLX90640 mlx;
-float frame[32 * 24];
-
 #define RXD2 4  //useless unused, at least for now
 #define TXD2 7
 #define BUZZER_PIN 2
 #define LASER_PIN 3 
+
+#define IMG_W 32
+#define IMG_H 24
+
+#include "webpage.h"
+#include "aiming.h"
+
+Adafruit_MLX90640 mlx;
+float frame[IMG_W * IMG_H];
+float blurred[IMG_W * IMG_H];
 
 const char *ssid = "LaserTurret";
 const char *password = "1234567890"; 
@@ -121,9 +125,9 @@ void setup() {
 
   server.on("/image", HTTP_GET, [](AsyncWebServerRequest *request) {
     String dbufs = "";
-    for (int i = 0; i < 24; i++) {
-      for (int j = 0; j < 32; j++) {
-        dbufs += String(frame[i * 32 + j]) + '\t';
+    for (int i = 0; i < IMG_H; i++) {
+      for (int j = 0; j < IMG_W; j++) {
+        dbufs += String(blurred[i * IMG_W + j]) + '\t';
       }
       //dbufs += '';
     }
@@ -216,15 +220,17 @@ void loop() {
 
   ////////FRAME ELABORATION//////////
 
-  auto point = getMaxPoint(frame);
-  if(point.temp > 32){ // fire only at hot points, no fire if max temp is low. 
+  applyBlur(frame, blurred);
+
+  auto point = getMaxPoint(blurred);
+  if(point.temp > 32){ // fire only at hot points, no fire if max temp is low.
     auto ofs = calcOffsets(point);
     sendCmdAim(offsetToMsg(ofs));
   }
 
   ///////////////////////////////////
 
-  digitalWrite(LASER_PIN, HIGH);  // turn the laser off/on
+  digitalWrite(LASER_PIN, LOW);  // turn the laser off/on (OFF)
   // //fire();
   // //audio LAGS WHEN WEB STREAMING
   // if (FireSFXHandle == NULL) {  //avoid multiple tasks at the same time
