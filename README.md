@@ -1,7 +1,7 @@
 # Thermal laser turret
 
 ## Obiettivo
-Costruire un macchinario in grado di rilevare impronte termiche nella sua visuale, mirare un puntatore laser verso l'oggetto caldo, e simulare dei colpi con accensioni del laser ed effetti audio da un buzzer.
+Costruire un macchinario in grado di rilevare impronte termiche nella sua visuale, mirare un puntatore laser verso l'oggetto caldo, e simulare dei colpi con lampeggiamenti del laser ed effetti audio da un buzzer.
 
 ## Scelta componenti
 
@@ -38,7 +38,7 @@ Scelto perchè bilanciato in risoluzione/prezzo.
 
  <details><summary>Schema dei collegamenti elettrici</summary>
 
- I numeri dei pin non sono definitivi, ma rispettano i pin utilizzati durante il testing.
+ I numeri dei GPIO non sono definitivi, ma rispettano i pin utilizzati durante il testing.
  ![schema connessioni](images/connections.png)
 </details>
 
@@ -66,7 +66,7 @@ Arduino non invia mai messaggi.
 
 Esempi: 
 - messaggio 00 000 000: non fa nulla
-- messaggio 11 111 111: resetta a default
+- messaggio 11 111 111: resetta a default la mira
 - messaggio 10 001 101: movimento +1 verticale (in alto), -2 orizzontale (sinistra)
 
 Il checksum è necessario per limitare messaggi casuali inviati dall'esp durante l'avvio.
