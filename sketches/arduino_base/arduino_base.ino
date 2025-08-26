@@ -4,7 +4,8 @@
 #define DEFAULT_HORIZONTAL 90
 #define DEFAULT_VERTICAL 90
 
-#define SPEED 2 // size of steps 
+#define VER_SPEED 5 // size of steps 
+#define HOR_SPEED 1 // size of steps 
 
 bool checksumValidity(char);
 
@@ -55,7 +56,7 @@ void loop() {
       default:
         int norm = hor - 3;
         if (norm <= 0) norm--;  //changed from 1,2,3,4,5,6 to -3,-2,-1,1,2,3
-        step_base -= norm * SPEED;  //inverted, idkw
+        step_base -= norm * HOR_SPEED;  //inverted, idkw
     }
     switch (ver) {
       case 0:
@@ -66,7 +67,7 @@ void loop() {
       default:
         int norm = ver - 3;
         if (norm <= 0) norm--;  //changed from 1,2,3,4,5,6 to -3,-2,-1,1,2,3
-        step_shoulder += norm * SPEED;
+        step_shoulder += norm * VER_SPEED;
     }
 
     ////////VALUE CLAMPING////////////
