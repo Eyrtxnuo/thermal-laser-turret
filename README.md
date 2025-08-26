@@ -6,16 +6,17 @@ Costruire un macchinario in grado di rilevare impronte termiche nella sua visual
 ## Scelta componenti
 
 ### Controllori
-- esp32: necessaria una scheda con buone performance di esecuzione per la gestione di una videocamera termica e lo studio dell'immagine, utile anche il supporto al WiFi per il debug senza seriale collegata e un'eventuale controllo remoto. (Utilizzata ora: ESP32-C3 SuperMini)
-- Arduino Uno: ho deciso di utilizzare una seconda scheda, solo per il controllo dei motori servo perchè i gpio nativi a 5V dell'arduino combaciano con la tensione di alimentazione dei servo. (nel caso della scheda ESP32-C3 anche per mancanza di gpio ed evitare rallentamenti).
+- esp32: necessaria una scheda con buone performance di esecuzione per la gestione di una videocamera termica e lo studio dell'immagine, utile anche il supporto al WiFi per il debug senza seriale collegata e un'eventuale controllo remoto. (Utilizzata ora: ESP32-S3 Zero)
+- Arduino Uno: ho deciso di utilizzare una seconda scheda, solo per il controllo dei motori servo perchè i gpio nativi a 5V dell'arduino combaciano con la tensione di alimentazione dei servo. (anche perchè la scheda scelta inizialmente, la ESP32-C3 aveva mancanza di gpio e incorreva in rallentamenti).
 
  <details><summary>Info aggiuntive Boards</summary>
-Esp32: la board su cui sto lavorando è la ESP32-C3 SuperMini, l'unica scheda che non mi ha dato problemi con nessun componente del progetto.  
+Esp32: la board su cui sto lavorando è la ESP32-S3 Zero, l'unica scheda senza problemi, e con abbastanza potenza per gestire tutti i task.  
 
 Board testate: 
 - Esp32-WROOM32: comunicazione con Arduino funzionante, server web ok, la scheda ha smesso di funzionare e non ho un sostituto.
-- Esp32-S3: non rileva il sensore termico su I2C, dopo vari tentativi sono passato a ESP32-C3
-- ESP32-C3 SuperMini: comunicazione Arduino, server web, I2C sensore, puntatore laser e buzzer tutti funzionanti.
+- Esp32-S3 full size: non rileva il sensore termico su I2C, dopo vari tentativi sono passato a ESP32-C3
+- ESP32-C3 SuperMini: comunicazione Arduino, server web, I2C sensore, puntatore laser e buzzer tutti funzionanti, ma la mancanza di un secondo core non permette di generare effetti del buzzer con continui cambi della frequenza senza rallentamenti (ho anche rilevato problemi di booting della scheda con la telecamera collegata).
+- ESP32-S3 Zero: funziona esattamente come l'ESP-C3 usando gli stessi GPIO e con minime modifiche al codice, e non ha i problemi di boot.
 
 Arduino:
 Arduino Uno R3 + [Shield Arduino controllo Servo RC](https://futuranet.it/prodotto/shield-arduino-controllo-servo-rc/).
@@ -33,12 +34,14 @@ Scelto perchè bilanciato in risoluzione/prezzo.
 - Il buzzer scelto è di tipo passivo, necessario per poter riprodurre diverse frequenze per gli effetti audio.
 - Il buzzer per gli effetti audio viene gestito tramite transistor 2n2222 per permettere un volume più alto che quello ottenibile dai GPIO (che richiedono una resistenza più alta per limitare i mA).
 - Per semplificare la struttura per la mira, mi sto basando su un kit arduino per braccio robotico, smontato e ricostruito per essere usato come torretta.
+- Per abbassare la temperatura del chip ho deciso di applicare un mini heatsink all'ESP32, e montare una ventola di 25mm nella struttura.
+- L'elettronica è divisa in 2 schede: 1 scheda con ESP, Buzzer, Logic Level Translator, nel corpo della torretta; l'altra scheda con puntatore laser e telecamera sulla struttura di mira.
 
 
 
  <details><summary>Schema dei collegamenti elettrici</summary>
 
- I numeri dei GPIO non sono definitivi, ma rispettano i pin utilizzati durante il testing.
+ I numeri dei GPIO dovrebbero essere finali, essendo stampati su PCB  (possono ancora avvenire modifiche manuali).
  ![schema connessioni](images/connections.png)
 </details>
 
@@ -66,7 +69,8 @@ Arduino non invia mai messaggi.
 
 Esempi: 
 - messaggio 00 000 000: non fa nulla
-- messaggio 11 111 111: resetta a default la mira
+- messaggio 11 111 111: resetta a default la mira (home)
 - messaggio 10 001 101: movimento +1 verticale (in alto), -2 orizzontale (sinistra)
 
 Il checksum è necessario per limitare messaggi casuali inviati dall'esp durante l'avvio.
+

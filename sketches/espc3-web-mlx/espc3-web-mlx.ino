@@ -185,6 +185,7 @@ void setup() {
   server.begin();  //Start server
   Serial.println("HTTP server started");
   digitalWrite(LED_BUILTIN, LOW);  //led on?
+  
 
   //////////MLX90640 INIT /////////////////
   // Pins: SDA=6, SCL=9
@@ -193,8 +194,9 @@ void setup() {
 
   if (!mlx.begin(0x33, &Wire)) {
     Serial.println("MLX90640 not found! (Stopped)");
-    while (1)
-      ;
+    while (1){
+      delay(100);
+    }
   }
  //configurazione parametri camera
   mlx.setMode(MLX90640_CHESS);
@@ -211,6 +213,7 @@ void loop() {
   // int temp = temperatureRead();
   // Serial.println("CTemp: " + String(temp) +"; TJunction: " +String(125-temp));
   
+  digitalWrite(LASER_PIN, HIGH);  // turn the laser off/on (ON)
   if (mlx.getFrame(frame) != 0) {
     Serial.println("Failed to get frame 😓");
     return;
@@ -230,7 +233,7 @@ void loop() {
 
   ///////////////////////////////////
 
-  digitalWrite(LASER_PIN, LOW);  // turn the laser off/on (OFF)
+  //digitalWrite(LASER_PIN, LOW);  // turn the laser off/on (OFF)
   // //fire();
   // //audio LAGS WHEN WEB STREAMING
   // if (FireSFXHandle == NULL) {  //avoid multiple tasks at the same time
