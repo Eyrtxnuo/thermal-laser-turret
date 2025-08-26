@@ -183,8 +183,8 @@ void setup() {
     sendCmdAim(63);  //xx111111
     request->send(200, "text/plain", "OK");
   });
-  server.on("/stats", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/plain", String(temperatureRead()) + ";");
+  server.on("/telemetry", HTTP_GET, [](AsyncWebServerRequest *request) {
+    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI()==0)?"AP": String(WiFi.RSSI()) + " dBm" ) + ";");
   });
 
 
@@ -232,7 +232,7 @@ void loop() {
   applyBlur(frame, blurred);
 
   auto point = getMaxPoint(blurred);
-  if(point.temp > 32){ // fire only at hot points, no fire if max temp is low.
+  if(point.temp > 28){ // fire only at hot points, no fire if max temp is low.
     auto ofs = calcOffsets(point);
     sendCmdAim(offsetToMsg(ofs));
   }
