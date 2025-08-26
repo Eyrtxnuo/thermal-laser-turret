@@ -4,8 +4,8 @@
 #define DEFAULT_HORIZONTAL 90
 #define DEFAULT_VERTICAL 90
 
-#define VER_SPEED 5 // size of steps 
-#define HOR_SPEED 1 // size of steps 
+#define VER_SPEED 12 // size of steps 
+#define HOR_SPEED 4 // size of steps 
 
 bool checksumValidity(char);
 
@@ -13,8 +13,17 @@ Servo base;
 Servo shoulder;
 
 int step_base = DEFAULT_HORIZONTAL;
+int target_base = DEFAULT_HORIZONTAL;
 int step_shoulder = DEFAULT_VERTICAL;
+int target_shoulder = DEFAULT_VERTICAL;
 
+#define IN_STEPS 10     // steps for the position interpolation.
+#define MSG_DELAY 200   // estimated delay between messages.
+#define TICK_TIME ( MSG_DELAY / IN_STEPS )  // cycle delay, the instructions execution time is meaningless in the delay (about 20ms delay, sub-millisecond execution time)
+
+int curr_step = 0;
+int step_size_hor = 0;
+int step_size_ver = 0;
 
 void setup() {
 
@@ -36,7 +45,9 @@ void loop() {
       while (Serial.available()) Serial.read(); //flush on error (avoid messages sent in unstable state)
       return;
     }
-
+    curr_step = 0; // nuova interpolazione quando c'è un nuovo messaggio.
+    step_size_hor = 0;
+    step_size_ver = 0;
     /** binary format of message:
     *   0   0   0   0   0   0   0   0
     *   |   |   \_______/   |       |
@@ -51,43 +62,61 @@ void loop() {
       case 0:
         break;
       case 7:
-        step_base = DEFAULT_HORIZONTAL;  //reset to default
+        target_base = DEFAULT_HORIZONTAL;  //reset to default
         break;
       default:
         int norm = hor - 3;
         if (norm <= 0) norm--;  //changed from 1,2,3,4,5,6 to -3,-2,-1,1,2,3
-        step_base -= norm * HOR_SPEED;  //inverted, idkw
+        target_base -= norm * HOR_SPEED;  //inverted, idkw
     }
     switch (ver) {
       case 0:
         break;
       case 7:
-        step_shoulder = DEFAULT_VERTICAL;  //reset to default
+        target_shoulder = DEFAULT_VERTICAL;  //reset to default
         break;
       default:
         int norm = ver - 3;
         if (norm <= 0) norm--;  //changed from 1,2,3,4,5,6 to -3,-2,-1,1,2,3
-        step_shoulder += norm * VER_SPEED;
+        target_shoulder += norm * VER_SPEED;
     }
 
     ////////VALUE CLAMPING////////////
-    if (step_base > 180) {
-      step_base = 180;
-    } else if (step_base < 0) {
-      step_base = 0;
+    if (target_base > 180) {
+      target_base = 180;
+    } else if (target_base < 0) {
+      target_base = 0;
     }
-    if (step_shoulder > 180) {
-      step_shoulder = 180;
-    } else if (step_shoulder < 0) {
-      step_shoulder = 0;
+    if (target_shoulder > 180) {
+      target_shoulder = 180;
+    } else if (target_shoulder < 0) {
+      target_shoulder = 0;
     }
     ///////////////////////////////////
  
-    ////Set the positions
-    base.write(step_base);
-    shoulder.write(map(step_shoulder, 0, 180, 40, 165));  //mapped for limiting correctly the range to the phisical world (non spaccarsi spingendo il servo dove non può andare)
-    //map è necessario perchè non è possibile limitare il range tramite i timing di servo.attach 
+    
   }
+  if(curr_step == 0){
+    int hor_offset = target_base - step_base;
+    step_size_hor = hor_offset / IN_STEPS;
+    
+    int ver_offset = target_shoulder - step_shoulder;
+    step_size_ver = ver_offset / IN_STEPS;
+  }
+  if(curr_step < IN_STEPS){
+    step_base = step_base + step_size_hor;
+    step_shoulder = step_shoulder + step_size_ver;
+    Serial.println(curr_step);
+    curr_step++;
+  }else{
+    step_base = target_base;
+    step_shoulder = target_shoulder;
+  }
+  ////Set the positions
+  base.write(step_base);
+  shoulder.write(map(step_shoulder, 0, 180, 40, 165));  //mapped for limiting correctly the range to the phisical world (non spaccarsi spingendo il servo dove non può andare)
+  //map è necessario perchè non è possibile limitare il range tramite i timing di servo.attach 
+  delay(TICK_TIME);
 }
 
 
