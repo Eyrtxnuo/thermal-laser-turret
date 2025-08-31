@@ -1,9 +1,10 @@
 #if defined(USB_PID) && (USB_PID == 0x822B)
-  #pragma message "Compiling for ESP32-S3-Zero"
-  #define ESPS3 1
-#else 
-  #pragma message "Compiling for ESP32-C3-Supermini (default)"
-  #define ESPC3 1
+#pragma message "Compiling for ESP32-S3-Zero"
+#define ESPS3
+#else
+#pragma message "Compiling for ESP32-C3-Supermini (default)"
+#define ESPC3
+#define LED_BUILTIN 8
 #endif
 
 
@@ -11,11 +12,12 @@
 #include <Adafruit_MLX90640.h>
 #include <WiFi.h>
 #include <ESPAsyncWebServer.h>
+#include <ElegantOTA.h>
 
 #define RXD2 4  //useless unused, at least for now (DO NOT USE, IT WILL BURN THE ESP)
 #define TXD2 7
 #define BUZZER_PIN 2
-#define LASER_PIN 3 
+#define LASER_PIN 3
 
 #define IMG_W 32
 #define IMG_H 24
@@ -25,7 +27,7 @@
 #include "webpage.h"
 #include "aiming.h"
 #ifdef ESPS3
-  #include "neopixel.h"
+#include "neopixel.h"
 #endif
 
 Adafruit_MLX90640 mlx;
@@ -33,9 +35,9 @@ float frame[IMG_W * IMG_H];
 float blurred[IMG_W * IMG_H];
 
 const char *ssid = "LaserTurret";
-const char *password = "1234567890"; 
+const char *password = "1234567890";
 
-AsyncWebServer server(80); //exactly like the normal <WebServer.h> but doesn't need server.handleClient();
+AsyncWebServer server(80);  //exactly like the normal <WebServer.h> but doesn't need server.handleClient();
 
 char applyChecksum(char msg) {
   //Checksum: first 2 bits (most valuable) set to have even bits and odd bits parity
@@ -66,9 +68,11 @@ void playRandomBlaster() {
 
   for (int freq = startFreq; freq >= endFreq; freq -= step) {
     ledcWriteTone(BUZZER_PIN, freq);
-    vTaskDelay(8 / portTICK_PERIOD_MS);//8ms for 25 steps
+    ledcWrite(BUZZER_PIN, 40);
+    vTaskDelay(8 / portTICK_PERIOD_MS);  //8ms for 25 steps
   }
   ledcWriteTone(BUZZER_PIN, 0);
+  ledcWrite(BUZZER_PIN, 40);
 }
 
 void fire() {
@@ -78,46 +82,53 @@ void fire() {
 TaskHandle_t FireSFXHandle = NULL;
 void fireTask(void *param) {
   fire();
-  
+
   digitalWrite(LASER_PIN, LOW);  // turn the laser off/on
   TaskHandle_t *handle = (TaskHandle_t *)param;
-  *handle = NULL; //set handle to NULL 
+  *handle = NULL;  //set handle to NULL
   vTaskDelete(NULL);
+}
+
+void elegantOTALoop(void *param) {
+  while(true){
+    ElegantOTA.loop();
+    vTaskDelay(1000 / portTICK_PERIOD_MS);  //8ms for 25 steps
+  }
 }
 
 
 void setup() {
   pinMode(LASER_PIN, OUTPUT);
-  ledcAttach(BUZZER_PIN, 2000, 8); // Set up the PWM pin 
-  #ifdef RGB_BUILTIN
-    setNEOColor(0, 255, 255);  // turn the LED azul?
-  #else 
-    digitalWrite(LED_BUILTIN, HIGH);  // turn the LED off?
-  #endif
+  ledcAttach(BUZZER_PIN, 2000, 8);  // Set up the PWM pin
+#ifdef RGB_BUILTIN
+  setNEOColor(0, 255, 255);  // turn the LED azul?
+#else
+  digitalWrite(LED_BUILTIN, HIGH);              // turn the LED off?
+#endif
 
   ///////////SERIAL+WIFI INIT ////////////
   Serial.begin(115200);
 
-  bool o = false;//variabile per il blinking del led 
+  bool o = false;  //variabile per il blinking del led
   unsigned long start = millis();
   while (!Serial && millis() - start < 500) {  // wait max 0.5 sec, else no serial for you (no serial if powered on 5v pin)
     delay(50);
     o = !o;
-    #ifdef RGB_BUILTIN
-      setNEOColor(o ? 70 : 0, o ? 0 : 0, o ? 178 : 0);  // turn the LED blue/off
-    #else 
-      digitalWrite(LED_BUILTIN, o ? HIGH : LOW);  // turn the LED off/on
-    #endif
-    
-  }                                             //Wait for user to open terminal
+#ifdef RGB_BUILTIN
+    setNEOColor(o ? 70 : 0, o ? 0 : 0, o ? 178 : 0);  // turn the LED blue/off
+#else
+    digitalWrite(LED_BUILTIN, o ? HIGH : LOW);  // turn the LED off/on
+#endif
+
+  }  //Wait for user to open terminal
   Serial.println("Begin!");
 
 
   Serial1.begin(9600, SERIAL_8N1, RXD2, TXD2);  //This is needed but cannot respond (only tx is really connected)
   //no delay needed since wifi needs time
 
-  
-  //*  //Modalità client WiFi
+
+  /*  //Modalità client WiFi
   WiFi.begin(ssid, password);
   Serial.print("Connecting to WiFi");
   while (WiFi.status() != WL_CONNECTED) {
@@ -129,11 +140,12 @@ void setup() {
     #else 
       digitalWrite(LED_BUILTIN, o ? HIGH : LOW);  // turn the LED off/on
     #endif
-    Serial.println("\nWiFi connected. IP: " + WiFi.localIP().toString());
   }
-  /*/ //Modalità AP
+  Serial.println("\nWiFi connected. IP: " + WiFi.localIP().toString());
+  /*/
+  //Modalità AP
   WiFi.softAP(ssid, password);
-  Serial.println("Created new Wifi with SSID: '" + String(ssid) + "' and password: '"+String(password)+"'");
+  Serial.println("Created new Wifi with SSID: '" + String(ssid) + "' and password: '" + String(password) + "'");
   IPAddress ip = WiFi.softAPIP();
   Serial.print("Server IP address: ");
   Serial.println(ip);
@@ -143,7 +155,7 @@ void setup() {
 
   ////////////WEB SERVER INIT /////////////////
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/html", html);//html in webpage.h
+    request->send(200, "text/html", html);  //html in webpage.h
   });
 
 
@@ -160,7 +172,7 @@ void setup() {
 
   server.on("/btn", HTTP_GET, [](AsyncWebServerRequest *request) {
     if (request->hasParam("x") && request->hasParam("y")) {
-      int x = request->getParam("x")->value().toInt();//ottieni parametri GET
+      int x = request->getParam("x")->value().toInt();  //ottieni parametri GET
       int y = request->getParam("y")->value().toInt();
       if (x > 6) x = 6;
       if (x < 0) x = 0;
@@ -206,46 +218,56 @@ void setup() {
     request->send(200, "text/plain", "OK");
   });
   server.on("/telemetry", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI()==0)?"AP": String(WiFi.RSSI()) + " dBm" ) + ";");
+    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";");
   });
 
 
-  server.begin();  //Start server
+  ElegantOTA.begin(&server);  // Start ElegantOTA, registers routes on server
+  server.begin();             //Start server
   Serial.println("HTTP server started");
-  #ifdef RGB_BUILTIN
-    setNEOColor(221, 0, 255);  // turn the LED violet on web server on
-  #else 
-    digitalWrite(LED_BUILTIN, LOW);  //led on
-  #endif
+
+  xTaskCreate(
+      elegantOTALoop,        // funzione
+      "OTAloop",  // nome
+      4096,            // stack size
+      NULL,             
+      1,               // priorità (0 = idle, 1 = bassa, 2+ = alta)
+      NULL   
+    );
+#ifdef RGB_BUILTIN
+  setNEOColor(221, 0, 255);  // turn the LED violet on web server on
+#else
+  digitalWrite(LED_BUILTIN, LOW);               //led on
+#endif
 
   //////////MLX90640 INIT /////////////////
   // Pins: SDA=6, SCL=9
-  Wire.begin(6, 9);       
+  Wire.begin(6, 9);
   Wire.setClock(400000);  // Fast Mode
 
   if (!mlx.begin(0x33, &Wire)) {
     Serial.println("MLX90640 not found! (Stopped)");
-    while (1){
-      delay(879); //avoid freeloops
+    while (1) {
+      delay(879);  //avoid freeloops
     };
   }
- //configurazione parametri camera
+  //configurazione parametri camera
   mlx.setMode(MLX90640_CHESS);
   mlx.setResolution(MLX90640_ADC_17BIT);
   mlx.setRefreshRate(MLX90640_8_HZ);
 
   Serial.println("MLX90640 ready ✅");
 
-  #ifdef RGB_BUILTIN
-    setNEOColor(0, 255, 0); //LED green on all ok.
-  #endif
+#ifdef RGB_BUILTIN
+  setNEOColor(0, 255, 0);  //LED green on all ok.
+#endif
 }
 
 
-void loop() {
+void loop(){
   // int temp = temperatureRead();
   // Serial.println("CTemp: " + String(temp) +"; TJunction: " +String(125-temp));
-  
+
   digitalWrite(LASER_PIN, HIGH);  // turn the laser off/on (ON)
   if (mlx.getFrame(frame) != 0) {
     Serial.println("Failed to get frame 😓");
@@ -259,26 +281,24 @@ void loop() {
   applyBlur(frame, blurred);
 
   auto point = getMaxPoint(blurred);
-  if(point.temp > 28){ // fire only at hot points, no fire if max temp is low.
+  if (point.temp > 28) {  // fire only at hot points, no fire if max temp is low.
     auto ofs = calcOffsets(point);
     sendCmdAim(offsetToMsg(ofs));
   }
 
   ///////////////////////////////////
 
-  //digitalWrite(LASER_PIN, LOW);  // turn the laser off/on (OFF)
+  digitalWrite(LASER_PIN, LOW);  // turn the laser off/on (OFF)
   // //fire();
   // //audio LAGS WHEN WEB STREAMING
-  if (FireSFXHandle == NULL) {  //avoid multiple tasks at the same time
-    xTaskCreate(
-      fireTask,        // funzione
-      "PlaySFX",  // nome
-      2048,            // stack size
-      &FireSFXHandle,  // passo l'handle così viene settato a null prima di cancellare la task
-      10,               // priorità (0 = idle, 1 = bassa, 2+ = alta)
-      &FireSFXHandle   // handle opzionale
-    );
-  }
-
-
+  // if (FireSFXHandle == NULL) {  //avoid multiple tasks at the same time
+  //   xTaskCreate(
+  //     fireTask,        // funzione
+  //     "PlaySFX",  // nome
+  //     2048,            // stack size
+  //     &FireSFXHandle,  // passo l'handle così viene settato a null prima di cancellare la task
+  //     2,               // priorità (0 = idle, 1 = bassa, 2+ = alta)
+  //     &FireSFXHandle   // handle opzionale
+  //   );
+  // }
 }
