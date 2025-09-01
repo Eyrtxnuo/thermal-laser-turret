@@ -1,2 +1,8 @@
 # Ignore build directory of scripts
 build/
+
+# Ignore env file for esp script
+environment.h
+
+#compressed library
+ElegantOTA-modded.zip

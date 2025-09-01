@@ -23,7 +23,7 @@
 #define IMG_H 24
 
 
-
+#include "environment.h"
 #include "webpage.h"
 #include "aiming.h"
 #ifdef ESPS3
@@ -34,10 +34,20 @@ Adafruit_MLX90640 mlx;
 float frame[IMG_W * IMG_H];
 float blurred[IMG_W * IMG_H];
 
+#ifdef AP_SSID
+const char *ssid = AP_SSID;
+#else
 const char *ssid = "LaserTurret";
+#endif
+#ifdef AP_PASS
+const char *password = AP_PASS;
+#else
 const char *password = "1234567890";
+#endif
 
 AsyncWebServer server(80);  //exactly like the normal <WebServer.h> but doesn't need server.handleClient();
+bool autoaim = true;
+
 
 char applyChecksum(char msg) {
   //Checksum: first 2 bits (most valuable) set to have even bits and odd bits parity
@@ -90,7 +100,7 @@ void fireTask(void *param) {
 }
 
 void elegantOTALoop(void *param) {
-  while(true){
+  while (true) {
     ElegantOTA.loop();
     vTaskDelay(1000 / portTICK_PERIOD_MS);  //8ms for 25 steps
   }
@@ -101,8 +111,10 @@ void setup() {
   pinMode(LASER_PIN, OUTPUT);
   ledcAttach(BUZZER_PIN, 2000, 8);  // Set up the PWM pin
 #ifdef RGB_BUILTIN
+  pinMode(RGB_BUILTIN, OUTPUT);
   setNEOColor(0, 255, 255);  // turn the LED azul?
 #else
+  pinMode(LED_BUILTIN, OUTPUT);
   digitalWrite(LED_BUILTIN, HIGH);              // turn the LED off?
 #endif
 
@@ -128,27 +140,39 @@ void setup() {
   //no delay needed since wifi needs time
 
 
-  /*  //Modalità client WiFi
-  WiFi.begin(ssid, password);
-  Serial.print("Connecting to WiFi");
-  while (WiFi.status() != WL_CONNECTED) {
+  WiFi.mode(WIFI_AP_STA);
+  //*  //Modalità AP
+  WiFi.softAP(ssid, password);
+  Serial.println("[AP] Created new Wifi with SSID: '" + String(ssid) + "' and password: '" + String(password) + "'");
+  IPAddress ip = WiFi.softAPIP();
+  Serial.print("[AP] Server IP address: ");
+  Serial.println(ip);
+  //*/
+  //Modalità client WiFi
+
+#if defined(STA_ENABLED) && (STA_ENABLED == 1)
+  WiFi.begin(STA_SSID, STA_PASS);
+  Serial.print("Connecting to WiFi: ");
+  Serial.println(STA_SSID);
+  // Try to connect for up to 20 seconds, then give up
+  unsigned long staStart = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - staStart < 20000) {
     delay(500);
     Serial.print(".");
     o = !o;
-    #ifdef RGB_BUILTIN
-      setNEOColor(o ? 255 : 0, o ? 136 : 0, o ? 68 : 0);  // turn the LED orange/off
-    #else 
-      digitalWrite(LED_BUILTIN, o ? HIGH : LOW);  // turn the LED off/on
-    #endif
+#ifdef RGB_BUILTIN
+    setNEOColor(o ? 255 : 0, o ? 136 : 0, o ? 68 : 0);  // orange/off blink
+#else
+    digitalWrite(LED_BUILTIN, o ? HIGH : LOW);  // LED off/on
+#endif
   }
-  Serial.println("\nWiFi connected. IP: " + WiFi.localIP().toString());
-  /*/
-  //Modalità AP
-  WiFi.softAP(ssid, password);
-  Serial.println("Created new Wifi with SSID: '" + String(ssid) + "' and password: '" + String(password) + "'");
-  IPAddress ip = WiFi.softAPIP();
-  Serial.print("Server IP address: ");
-  Serial.println(ip);
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("\n[STA] WiFi connection timed out. Aborting...");
+  } else {
+    Serial.println("\n[STA] WiFi connected. IP: " + WiFi.localIP().toString());
+  }
+
+#endif
   //*/
 
 
@@ -220,6 +244,33 @@ void setup() {
   server.on("/telemetry", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";");
   });
+  server.on("/aim", HTTP_GET, [](AsyncWebServerRequest *request) {
+    request->send(200, "text/plain", autoaim ? "ON" : "OFF");
+  });
+  server.on(
+    "/aim", HTTP_POST,
+    [](AsyncWebServerRequest *request) {},                                                       // called before body end
+    NULL,                                                                                        // This is the onUpload handler, not needed for raw body.
+    [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {  //onBody handler, when body is complete
+      
+      // Convert binary data to a String.
+      String body = "";
+      for (size_t i = 0; i < len; i++) {
+        body += (char)data[i];
+      }
+      body.trim();
+      if (body.equalsIgnoreCase("ON")) {
+        autoaim = true;
+        Serial.println("[AA] Enabled");
+        request->send(200, "text/plain", "OK, autoaim enabled");
+      }else if (body.equalsIgnoreCase("OFF")){
+        autoaim = false;
+        Serial.println("[AA] Disabled");
+        request->send(200, "text/plain", "OK, autoaim disabled");
+      }else{
+        request->send(200, "text/plain", "ERR, invalid value");
+      }
+    });
 
 
   ElegantOTA.begin(&server);  // Start ElegantOTA, registers routes on server
@@ -227,13 +278,12 @@ void setup() {
   Serial.println("HTTP server started");
 
   xTaskCreate(
-      elegantOTALoop,        // funzione
-      "OTAloop",  // nome
-      4096,            // stack size
-      NULL,             
-      1,               // priorità (0 = idle, 1 = bassa, 2+ = alta)
-      NULL   
-    );
+    elegantOTALoop,  // funzione
+    "OTAloop",       // nome
+    4096,            // stack size
+    NULL,
+    1,  // priorità (0 = idle, 1 = bassa, 2+ = alta)
+    NULL);
 #ifdef RGB_BUILTIN
   setNEOColor(221, 0, 255);  // turn the LED violet on web server on
 #else
@@ -264,10 +314,10 @@ void setup() {
 }
 
 
-void loop(){
+void loop() {
   // int temp = temperatureRead();
   // Serial.println("CTemp: " + String(temp) +"; TJunction: " +String(125-temp));
-
+  
   digitalWrite(LASER_PIN, HIGH);  // turn the laser off/on (ON)
   if (mlx.getFrame(frame) != 0) {
     Serial.println("Failed to get frame 😓");
@@ -279,16 +329,18 @@ void loop(){
   ////////FRAME ELABORATION//////////
 
   applyBlur(frame, blurred);
+  if(autoaim){
+    
+    auto point = getMaxPoint(blurred);
+    if (point.temp > 27) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
+      auto ofs = calcOffsets(point);
+      sendCmdAim(offsetToMsg(ofs));
+    }
 
-  auto point = getMaxPoint(blurred);
-  if (point.temp > 28) {  // fire only at hot points, no fire if max temp is low.
-    auto ofs = calcOffsets(point);
-    sendCmdAim(offsetToMsg(ofs));
+    ///////////////////////////////////
+
+    digitalWrite(LASER_PIN, LOW);  // turn the laser off/on (OFF)
   }
-
-  ///////////////////////////////////
-
-  digitalWrite(LASER_PIN, LOW);  // turn the laser off/on (OFF)
   // //fire();
   // //audio LAGS WHEN WEB STREAMING
   // if (FireSFXHandle == NULL) {  //avoid multiple tasks at the same time

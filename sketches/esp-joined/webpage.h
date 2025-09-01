@@ -63,17 +63,25 @@ const char *html PROGMEM = R"rawliteral(
 			.status-badge {
 				font-variant-numeric: tabular-nums;
 			}
+			input.form-check-input[type=checkbox].switch-undefined {
+				background-position: center;
+				background-color: #676767;
+				border-color: #989898;
+				transition: 0.3s;
+			}
 		</style>
 	</head>
-	<body class="d-flex flex-column">
+	<body class="d-flex flex-column" data-bs-theme="dark">
 		<!-- Sticky Status / Nav Bar -->
-		<nav class="navbar navbar-dark bg-dark fixed-top shadow-sm py-2 px-3">
+		<nav class="navbar bg-dark fixed-top shadow-sm py-2 px-3">
 			<span class="navbar-brand mb-0 h6">Self aiming laser turret</span>
 			<div class="d-flex gap-3 small">
 				<span id="coreTempText" class="badge text-bg-primary status-badge">Core: --°C</span>
 				<span id="wifiText" class="badge text-bg-success status-badge">WiFi: -- dBm</span>
 			</div>
 		</nav>
+		
+		
 
 		<main class="main-wrapper container d-flex flex-column justify-content-center align-items-center py-4">
 			<!-- Canvas on top -->
@@ -86,7 +94,10 @@ const char *html PROGMEM = R"rawliteral(
 				</div>
 				<div class="form-text text-secondary mt-2">Live thermal feed (32x24)</div>
 			</div>
-
+			<div class="form-check form-switch">
+			  <input class="form-check-input switch-undefined" disabled type="checkbox" role="switch" id="switchAim">
+			  <label class="form-check-label" for="switchAim">Image-based aiming</label>
+			</div>
 			<!-- Button Matrix -->
 			<div id="buttonGrid" class="grid"></div>
 
@@ -204,9 +215,6 @@ const char *html PROGMEM = R"rawliteral(
 				}
 			}
 			
-
-			
-
 			function thermalColor(value) {
 				value = Math.max(0, Math.min(1, value));
 				let r=0,g=0,b=0;
@@ -225,6 +233,35 @@ const char *html PROGMEM = R"rawliteral(
 				}
 				return [r,g,b];
 			}
+			
+			// Get impostazione di mira
+			let swAim = document.getElementById("switchAim");
+
+			fetch("/aim")
+				.then(res => res.text())
+				.then(state => {
+					const sw = swAim;
+					if (state.trim() === "ON") {
+						sw.disabled = false;
+						sw.classList.remove("switch-undefined");
+						sw.checked = true;
+					}else if (state.trim() === "OFF") {
+						sw.disabled = false;
+						sw.classList.remove("switch-undefined");
+						sw.checked = false;
+					}else {
+						sw.disabled = false;
+					}
+				})
+				.catch(console.error);
+
+			swAim.addEventListener("change", (event) => {
+				const isChecked = event.target.checked;
+				fetch("/aim", {
+					method: "POST",
+					body: isChecked ? "ON" : "OFF"
+				}).catch(console.error);
+			});
 		</script>
 	</body>
 </html>

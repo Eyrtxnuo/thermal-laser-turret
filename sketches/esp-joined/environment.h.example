@@ -1,0 +1,14 @@
+/*
+  Definizione variabili d'ambiente.
+*/
+
+/* Questo file è il template per la configurazione delle variabili d'ambiente
+  Crea una copia chiamata environment.h e modifica i valori secondo le tue esigenze.
+*/
+
+#define AP_SSID "LaserTurret"
+#define AP_PASS "1234567890"
+
+#define STA_ENABLED 1 //0 per disabilitare la modalità STA (client), 1 per abilitarla
+#define STA_SSID "Wifi AP"
+#define STA_PASS "0123456789"
