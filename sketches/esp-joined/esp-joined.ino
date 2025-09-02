@@ -187,7 +187,7 @@ void setup() {
     String dbufs = "";
     for (int i = 0; i < IMG_H; i++) {
       for (int j = 0; j < IMG_W; j++) {
-        dbufs += String(blurred[i * IMG_W + j]) + '\t';
+        dbufs += String(frame[i * IMG_W + j]) + '\t';
       }
       //dbufs += '';
     }
@@ -251,7 +251,7 @@ void setup() {
     "/aim", HTTP_POST,
     [](AsyncWebServerRequest *request) {},                                                       // called before body end
     NULL,                                                                                        // This is the onUpload handler, not needed for raw body.
-    [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {  //onBody handler, when body is complete
+    [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {  // onBody handler, when body is complete
       
       // Convert binary data to a String.
       String body = "";
@@ -303,8 +303,8 @@ void setup() {
   }
   //configurazione parametri camera
   mlx.setMode(MLX90640_CHESS);
-  mlx.setResolution(MLX90640_ADC_17BIT);
-  mlx.setRefreshRate(MLX90640_8_HZ);
+  mlx.setResolution(MLX90640_ADC_16BIT);
+  mlx.setRefreshRate(MLX90640_16_HZ);
 
   Serial.println("MLX90640 ready ✅");
 
@@ -328,10 +328,10 @@ void loop() {
 
   ////////FRAME ELABORATION//////////
 
-  applyBlur(frame, blurred);
   if(autoaim){
     
-    auto point = getMaxPoint(blurred);
+    applyBlur(frame, blurred);
+    auto point = getMaxPoint(frame);
     if (point.temp > 27) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
       auto ofs = calcOffsets(point);
       sendCmdAim(offsetToMsg(ofs));

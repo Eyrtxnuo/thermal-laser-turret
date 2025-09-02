@@ -61,7 +61,7 @@ char offsetToMsg(movement m) {
 
 #define KER_W 5
 #define KER_H 5
-inline int kerTot(float kernel[KER_W][KER_H], int w, int h, int sx, int sy) {
+inline int kerTot(const float kernel[KER_W][KER_H], int w, int h, int sx, int sy) {
   float a = 0;
   for (int x = sx; x < w; x++) {
     for (int y = sy; y < h; y++) {
@@ -72,7 +72,7 @@ inline int kerTot(float kernel[KER_W][KER_H], int w, int h, int sx, int sy) {
 }
 
 void applyBlur(float* frame, float* blurred) {
-  float kernel[KER_W][KER_H] = {
+  const float kernel[KER_W][KER_H] = {
     { 2.0f, 2.0f, 2.0f, 2.0f, 2.0f },
     { 2.0f, 3.0f, 3.0f, 3.0f, 2.0f },
     { 2.0f, 3.0f, 3.0f, 3.0f, 2.0f },
