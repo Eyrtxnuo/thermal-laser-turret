@@ -5,7 +5,6 @@
 const char *html PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -23,11 +22,9 @@ const char *html PROGMEM = R"rawliteral(
 			color: #f8f9fa;
 			font-family: system-ui, Arial, sans-serif;
 		}
-
 		.main-wrapper {
 			min-height: calc(100vh - 56px);
 		}
-
 		#thermalCanvas {
 			/* Increased ~35% from 320x240 to 432x324 */
 			width: 432px;
@@ -195,14 +192,23 @@ const char *html PROGMEM = R"rawliteral(
 		const wifiText = document.getElementById('wifiText');
 		const overlayStatus = document.querySelector('.overlay-status');
 		const tempLabel = document.getElementById('tempLabel');
+		const swAim = document.getElementById("switchAim");
 
 		let lastFrameTs = performance.now();
 
 		async function updateFrame() {
 			const frameStart = performance.now();
 			try {
-				const rsp = await (await fetch('/image', { cache: 'no-store' })).text();
-				let vals = rsp.trim().split(/\s+/).map(Number).filter(v => !Number.isNaN(v));
+				const rsp = await (await fetch('/dimage', { cache: 'no-store' })).arrayBuffer();
+
+				const int16Array = new Int16Array(rsp);
+				const vals = [];
+				for(let i = 0; i < int16Array.length; i++){
+					vals[i] = (int16Array[i] + 19457) /128.0;
+				}
+
+				//let vals = rsp.trim().split(/\s+/).map(Number).filter(v => !Number.isNaN(v));
+
 				if (vals.length === 0) throw new Error('No data');
 				let max = -Infinity, min = Infinity, maxIndex = 0;
 				for (let i = 0; i < vals.length; i++) { const v = vals[i]; if (v > max) { max = v; maxIndex = i; } if (v < min) min = v; }
@@ -257,9 +263,25 @@ const char *html PROGMEM = R"rawliteral(
 				const rsp = await (await fetch('/telemetry', { cache: 'no-store' })).text();
 				let vals = rsp.trim().split(/;/);
 				if (vals.length === 0) throw new Error('No data');
-				let coreTemp = vals[0], wifiDb = vals[1];
+				let coreTemp = vals[0], wifiDb = vals[1], aimState = vals[2];
 				coreTempText.textContent = `Core: ${coreTemp}°C`;
 				wifiText.textContent = `WiFi: ${wifiDb}`;
+
+				const sw = swAim;
+				if (aimState.trim() === "ON") {
+					sw.disabled = false;
+					sw.classList.remove("switch-undefined");
+					sw.checked = true;
+				} else if (state.trim() === "OFF") {
+					sw.disabled = false;
+					sw.classList.remove("switch-undefined");
+					sw.checked = false;
+				} else {
+					sw.classList.add("switch-undefined");
+					sw.disabled = false;
+				}
+
+
 			} catch (e) {
 				console.error(e);
 				clearInterval(telInt);
@@ -286,8 +308,6 @@ const char *html PROGMEM = R"rawliteral(
 		}
 
 		// Get impostazione di mira
-		let swAim = document.getElementById("switchAim");
-
 		fetch("/aim")
 			.then(res => res.text())
 			.then(state => {

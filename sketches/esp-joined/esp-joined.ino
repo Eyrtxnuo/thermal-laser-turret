@@ -34,6 +34,8 @@ Adafruit_MLX90640 mlx;
 float frame[IMG_W * IMG_H];
 float blurred[IMG_W * IMG_H];
 
+short cnvrtImg[IMG_W * IMG_H];
+
 #ifdef AP_SSID
 const char *ssid = AP_SSID;
 #else
@@ -108,6 +110,8 @@ void elegantOTALoop(void *param) {
 
 
 void setup() {
+  memset(cnvrtImg, 0, sizeof(cnvrtImg)); //test to remove artifacts in cnvrtImg
+
   pinMode(LASER_PIN, OUTPUT);
   ledcAttach(BUZZER_PIN, 2000, 8);  // Set up the PWM pin
 #ifdef RGB_BUILTIN
@@ -193,6 +197,16 @@ void setup() {
     }
     request->send(200, "text/plain", dbufs);
   });
+  server.on("/rawimage", HTTP_GET, [](AsyncWebServerRequest *request) { // send raw float array as binary buffer
+    request->send(200, "application/octet-stream", (const uint8_t*)frame, sizeof(frame));
+  });
+  server.on("/dimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // send fixed point precision (7 bits fractional) as binary buffer.  the numbers are shorts (Int16) with a scale factor of 128 and offset - 19457
+    for (int i = 0; i < IMG_W * IMG_H; i++) {
+      cnvrtImg[i] = (short)((frame[i] * 128) - 19457);  //save a fixed point. 7 bit representing fractional,offset - 19457 to make the range -104 to 408 (-103.992188, not -104)
+    }
+    request->send(200, "application/octet-stream", (const uint8_t*)cnvrtImg, sizeof(cnvrtImg));
+  });
+
 
   server.on("/btn", HTTP_GET, [](AsyncWebServerRequest *request) {
     if (request->hasParam("x") && request->hasParam("y")) {
@@ -242,7 +256,7 @@ void setup() {
     request->send(200, "text/plain", "OK");
   });
   server.on("/telemetry", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";");
+    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";" + (autoaim ? "ON" : "OFF") + ";");
   });
   server.on("/aim", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/plain", autoaim ? "ON" : "OFF");
