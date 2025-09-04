@@ -14,10 +14,12 @@
 #include <ESPAsyncWebServer.h>
 #include <ElegantOTA.h>
 
-#define RXD2 4  //useless unused, at least for now (DO NOT USE, IT WILL BURN THE ESP)
+#define RXD2 4  //useless unused, at least for now 
 #define TXD2 7
 #define BUZZER_PIN 2
 #define LASER_PIN 3
+#define SDA 6
+#define SCL 9
 
 #define IMG_W 32
 #define IMG_H 24
@@ -110,7 +112,7 @@ void elegantOTALoop(void *param) {
 
 
 void setup() {
-  memset(cnvrtImg, 0, sizeof(cnvrtImg)); //test to remove artifacts in cnvrtImg
+  //memset(cnvrtImg, 0, sizeof(cnvrtImg)); //test to remove artifacts in cnvrtImg
 
   pinMode(LASER_PIN, OUTPUT);
   ledcAttach(BUZZER_PIN, 2000, 8);  // Set up the PWM pin
@@ -119,7 +121,7 @@ void setup() {
   setNEOColor(0, 255, 255);  // turn the LED azul?
 #else
   pinMode(LED_BUILTIN, OUTPUT);
-  digitalWrite(LED_BUILTIN, HIGH);              // turn the LED off?
+  digitalWrite(LED_BUILTIN, HIGH);              // turn the LED off
 #endif
 
   ///////////SERIAL+WIFI INIT ////////////
@@ -200,9 +202,9 @@ void setup() {
   server.on("/rawimage", HTTP_GET, [](AsyncWebServerRequest *request) { // send raw float array as binary buffer
     request->send(200, "application/octet-stream", (const uint8_t*)frame, sizeof(frame));
   });
-  server.on("/dimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // send fixed point precision (7 bits fractional) as binary buffer.  the numbers are shorts (Int16) with a scale factor of 128 and offset - 19457
+  server.on("/dimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // send fixed point precision (7 bits fractional) as binary buffer.  the numbers are shorts (Int16) with a scale factor of 128 and offset -19457
     for (int i = 0; i < IMG_W * IMG_H; i++) {
-      cnvrtImg[i] = (short)((frame[i] * 128) - 19457);  //save a fixed point. 7 bit representing fractional,offset - 19457 to make the range -104 to 408 (-103.992188, not -104)
+      cnvrtImg[i] = (short)((frame[i] * 128) - 19457);  //save a fixed point. 7 bit representing fractional,offset - 19457 to make the range -104 to 408 (-103.992188 to 408.00000)
     }
     request->send(200, "application/octet-stream", (const uint8_t*)cnvrtImg, sizeof(cnvrtImg));
   });
@@ -286,7 +288,6 @@ void setup() {
       }
     });
 
-
   ElegantOTA.begin(&server);  // Start ElegantOTA, registers routes on server
   server.begin();             //Start server
   Serial.println("HTTP server started");
@@ -306,7 +307,7 @@ void setup() {
 
   //////////MLX90640 INIT /////////////////
   // Pins: SDA=6, SCL=9
-  Wire.begin(6, 9);
+  Wire.begin(SDA, SCL);
   Wire.setClock(400000);  // Fast Mode
 
   if (!mlx.begin(0x33, &Wire)) {

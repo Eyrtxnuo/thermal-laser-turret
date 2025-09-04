@@ -4,7 +4,7 @@ File wrapper per la gestione del neopixel onboard.
 codice basato dal file BlinkRGB fornito da WaveShare, il progettatore della scheda.
 */
 
-#define RGB_BRIGHTNESS 200 // molto alta, per essere visibile anche con la scheda "nascosta" (0-255)
+#define RGB_BRIGHTNESS 255 // molto alta, per essere visibile anche con la scheda "nascosta" (0-255)
 
 #ifdef RGB_BUILTIN
 #undef RGB_BUILTIN
