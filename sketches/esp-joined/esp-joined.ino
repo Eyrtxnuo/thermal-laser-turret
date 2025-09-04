@@ -7,7 +7,6 @@
 #define LED_BUILTIN 8
 #endif
 
-
 #include <Wire.h>
 #include <Adafruit_MLX90640.h>
 #include <WiFi.h>
@@ -23,7 +22,6 @@
 
 #define IMG_W 32
 #define IMG_H 24
-
 
 #include "environment.h"
 #include "webpage.h"

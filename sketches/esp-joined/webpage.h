@@ -176,11 +176,11 @@ const char *html PROGMEM = R"rawliteral(
 
 		// Home buttons (composite)
 		const homeAllBtn = document.getElementById('homeAllBtn');
-		const homeXBtn = document.getElementById('homeXBtn');
-		const homeYBtn = document.getElementById('homeYBtn');
-		homeXBtn.onclick = () => fetch('/home/x').catch(console.error);
-		homeYBtn.onclick = () => fetch('/home/y').catch(console.error);
 		homeAllBtn.onclick = () => fetch('/home').catch(console.error);
+		const homeXBtn = document.getElementById('homeXBtn');
+		homeXBtn.onclick = () => fetch('/home/x').catch(console.error);
+		const homeYBtn = document.getElementById('homeYBtn');
+		homeYBtn.onclick = () => fetch('/home/y').catch(console.error);
 
 		// Thermal canvas logic
 		const canvas = document.getElementById('thermalCanvas');
@@ -204,7 +204,7 @@ const char *html PROGMEM = R"rawliteral(
 				const int16Array = new Int16Array(rsp);
 				const vals = [];
 				for(let i = 0; i < int16Array.length; i++){
-					vals[i] = (int16Array[i] + 19457) /128.0;
+					vals[i] = (int16Array[i] + 19457) /128.0; // da short storto a float (offset 19457 e 7 bit decimali)
 				}
 
 				//let vals = rsp.trim().split(/\s+/).map(Number).filter(v => !Number.isNaN(v));
@@ -272,7 +272,7 @@ const char *html PROGMEM = R"rawliteral(
 					sw.disabled = false;
 					sw.classList.remove("switch-undefined");
 					sw.checked = true;
-				} else if (state.trim() === "OFF") {
+				} else if (aimState.trim() === "OFF") {
 					sw.disabled = false;
 					sw.classList.remove("switch-undefined");
 					sw.checked = false;
@@ -284,7 +284,7 @@ const char *html PROGMEM = R"rawliteral(
 
 			} catch (e) {
 				console.error(e);
-				clearInterval(telInt);
+				//clearInterval(telInt);
 			}
 		}
 
