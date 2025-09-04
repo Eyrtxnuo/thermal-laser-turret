@@ -35,6 +35,9 @@ const char *html PROGMEM = R"rawliteral(
 			background: #000;
 			box-shadow: 0 0 12px rgba(0, 0, 0, .6);
 			cursor: crosshair;
+			/* I dont get why the temperature label works but ok
+			(offsetX still returns coordinates like it wasnt inverted? the coordinates are object based, before the transform?) */
+			transform: scaleX(-1);
 		}
 
 		.stream-wrapper {
@@ -256,7 +259,7 @@ const char *html PROGMEM = R"rawliteral(
 		updateFrame();
 
 
-		let telInt = setInterval(updateTelemetry, 2000);
+		//let telInt = setInterval(updateTelemetry, 2000);
 		// Telemetry (core temp & WiFi dBm)
 		async function updateTelemetry() {
 			try {
@@ -285,8 +288,11 @@ const char *html PROGMEM = R"rawliteral(
 			} catch (e) {
 				console.error(e);
 				//clearInterval(telInt);
+			} finally {
+				setTimeout(updateTelemetry, 2000);
 			}
 		}
+		updateTelemetry();
 
 		function thermalColor(value) {
 			value = Math.max(0, Math.min(1, value));

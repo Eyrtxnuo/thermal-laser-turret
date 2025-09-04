@@ -18,7 +18,7 @@ int step_shoulder = DEFAULT_VERTICAL;
 int target_shoulder = DEFAULT_VERTICAL;
 
 #define IN_STEPS 10     // steps for the position interpolation.
-#define MSG_DELAY 200   // estimated delay between messages.
+#define MSG_DELAY 128  // estimated delay between messages (measured with tests, pretty similar to 8FPS or 125ms (16Hz are 8FPS).
 #define TICK_TIME ( MSG_DELAY / IN_STEPS )  // cycle delay, the instructions execution time is meaningless in the delay (about 20ms delay, sub-millisecond execution time)
 
 int curr_step = 0;
