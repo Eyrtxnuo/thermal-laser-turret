@@ -30,14 +30,28 @@ Scelto perchè bilanciato in risoluzione/prezzo.
 
 ### Altre scelte
 - La comunicazione tra esp32 e Arduino avviene attraverso un Logic Level Translator perchè le board hanno tensioni di funzionamento diverse.
-- La comunicazione avviene tramite UART (Seriale) a 9600 baud, su arduino tramite i pin 0 e 1, su esp tramite Serial1 (pin a scelta). Su ESP la serial default è mantenuta per utilizzo di debug.
+- La comunicazione avviene tramite UART (Seriale) a 9600 baud, su arduino tramite i pin 0 e 1, su esp tramite Serial1 (software serial, RX: GPIO 4, TX: GPIO 7). Su ESP la serial default è mantenuta per utilizzo di debug.
 - Il buzzer scelto è di tipo passivo, necessario per poter riprodurre diverse frequenze per gli effetti audio.
 - Il buzzer per gli effetti audio viene gestito tramite transistor 2n2222 per permettere un volume più alto che quello ottenibile dai GPIO (che richiedono una resistenza più alta per limitare i mA).
 - Per semplificare la struttura per la mira, mi sto basando su un kit arduino per braccio robotico, smontato e ricostruito per essere usato come torretta.
 - Per abbassare la temperatura del chip ho deciso di applicare un mini heatsink all'ESP32, e montare una ventola di 25mm nella struttura.
-- L'elettronica è divisa in 2 schede: 1 scheda con ESP, Buzzer, Logic Level Translator, nel corpo della torretta; l'altra scheda con puntatore laser e telecamera sulla struttura di mira.
-
-
+- L'elettronica è divisa in 3 schede:
+   - Scheda con ESP, Buzzer e Logic Level Translator nel corpo della torretta
+   - Arduino con shield per controllare i servo sopra l'altra scheda
+   - Scheda con puntatore laser e telecamera sulla struttura di mira.
+- Le schede sono collegate:
+   - Arduino --> ESP: 3 cavetti: GND, 5V, UART(solo TX da Arduino è collegato).
+   - ESP --> Board mira: collegamento tramite connettore RJ45 e cavo ethernet(usato come 8 cavi, non protocollo ethernet).
+     <details><summary>Collegamenti pin RJ45 </summary>
+        <ul> 1: <b>GND</b> </ul>
+        <ul> 2: <b>5V</b> </ul>
+        <ul> 3: <b>3V3</b> </ul>
+        <ul> 4: <b>GPIO3</b> (shiftato a 5V) per controllo laser </ul>
+        <ul> 5: non collegato </ul>
+        <ul> 6: non collegato </ul>
+        <ul> 7: <b>GPIO9</b>: pin SCL (collegato in pullUp a 3V3 con 5.1KOhm)
+        <ul> 8: <b>GPIO6</b>: pin SDA (collegato in pullUp a 3V3 con 5.1KOhm) </ul>
+</details>
 
  <details><summary>Schema dei collegamenti elettrici</summary>
 
@@ -59,7 +73,7 @@ bits: 0 1 2 3 4 5 6 7
 - bit 2,3,4: movimento verticale 
 - bit 5,6,7: movimento orizzontale
 
-Il movimento (3 bit è definito come segue):
+Il movimento (3 bit) è definito come segue:
 - 000: no movimento
 - 111: reset a posizione iniziale
 - 001-011: movimento "positivo" di 1-3 posizioni
