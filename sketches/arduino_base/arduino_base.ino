@@ -27,7 +27,7 @@ int step_size_ver = 0;
 
 void setup() {
 
-  base.attach(11, 500, 1950);       // max and min to set the range of the servo
+  base.attach(11);       // max and min to set the range of the servo
   shoulder.attach(10, 1500, 2000);  // i think these are outside the acceptable range and default are used.
 
   base.write(step_base);   // Set initial position to default
@@ -113,7 +113,7 @@ void loop() {
     step_shoulder = target_shoulder;
   }
   ////Set the positions
-  base.write(step_base);
+  base.write(map(step_base, 0, 180, 0, 110));
   shoulder.write(map(step_shoulder, 0, 180, 40, 165));  //mapped for limiting correctly the range to the phisical world (non spaccarsi spingendo il servo dove non può andare)
   //map è necessario perchè non è possibile limitare il range tramite i timing di servo.attach 
   delay(TICK_TIME);
