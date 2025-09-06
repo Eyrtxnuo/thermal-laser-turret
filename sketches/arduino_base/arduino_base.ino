@@ -4,8 +4,8 @@
 #define DEFAULT_HORIZONTAL 90
 #define DEFAULT_VERTICAL 90
 
-#define VER_SPEED 12 // size of steps 
-#define HOR_SPEED 4 // size of steps 
+#define VER_SPEED 6  // size of steps
+#define HOR_SPEED 4  // size of steps
 
 bool checksumValidity(char);
 
@@ -17,9 +17,9 @@ int target_base = DEFAULT_HORIZONTAL;
 int step_shoulder = DEFAULT_VERTICAL;
 int target_shoulder = DEFAULT_VERTICAL;
 
-#define IN_STEPS 10     // steps for the position interpolation.
-#define MSG_DELAY 128  // estimated delay between messages (measured with tests, pretty similar to 8FPS or 125ms (16Hz are 8FPS).
-#define TICK_TIME ( MSG_DELAY / IN_STEPS )  // cycle delay, the instructions execution time is meaningless in the delay (about 20ms delay, sub-millisecond execution time)
+#define IN_STEPS 50                      // steps for the position interpolation. (servo updates every 20ms, the value is updated every 3ms, usefull? no)
+#define MSG_DELAY 128                     // estimated delay between messages (measured with tests, pretty similar to 8FPS or 125ms (16Hz are 8FPS).
+#define TICK_TIME ((int)(((MSG_DELAY*1000L) / IN_STEPS)))  // cycle delay in microseconds, the instructions execution time is meaningless in the delay (~196us exec time)
 
 int curr_step = 0;
 int step_size_hor = 0;
@@ -27,25 +27,33 @@ int step_size_ver = 0;
 
 void setup() {
 
-  base.attach(11);       // max and min to set the range of the servo
+  base.attach(11);                  // max and min to set the range of the servo
   shoulder.attach(10, 1500, 2000);  // i think these are outside the acceptable range and default are used.
 
-  base.write(step_base);   // Set initial position to default
+  base.write(step_base);  // Set initial position to default
   shoulder.write(step_shoulder);
 
   Serial.begin(BAUDRATE);  // Start serial communication
-  while (!Serial);  // Wait for serial port to connect
+  while (!Serial)
+    ;  // Wait for serial port to connect
 }
 
+int start = 0;
+int counter = 0;
+
+int exectime;  // usata per calcolare tempo di esecuzione del loop per ricalcolare il delay. (Il loop può essere eseguito fino a 4000 volte al secondo)
 void loop() {
+  counter++;
+  exectime = micros();
   if (Serial.available()) {
-    char c = Serial.read();
-    if(!checksumValidity(c)){
+    char c;
+    c = Serial.read();
+    if (!checksumValidity(c)) {
       Serial.println("Checksum fail!");
-      while (Serial.available()) Serial.read(); //flush on error (avoid messages sent in unstable state)
+      while (Serial.available()) Serial.read();  //flush on error (avoid messages sent in unstable state)
       return;
     }
-    curr_step = 0; // nuova interpolazione quando c'è un nuovo messaggio.
+    curr_step = 0;  // nuova interpolazione quando c'è un nuovo messaggio.
     step_size_hor = 0;
     step_size_ver = 0;
     /** binary format of message:
@@ -56,9 +64,9 @@ void loop() {
     * 
     * vertical and horizontal: 000: no move - 001-110: change coordinate - 111: reset
     */
-    int hor = (c)&7;
-    int ver = (c >> 3) & 7;
-    switch (hor) {
+    int hor = (c)&7;         // get last 3 bits as number
+    int ver = (c >> 3) & 7;  // get bits 3 to 5 as number
+    switch (hor) {           // 0 and 7 are reserved
       case 0:
         break;
       case 7:
@@ -66,10 +74,10 @@ void loop() {
         break;
       default:
         int norm = hor - 3;
-        if (norm <= 0) norm--;  //changed from 1,2,3,4,5,6 to -3,-2,-1,1,2,3
+        if (norm <= 0) norm--;            //changed from 1,2,3,4,5,6 to -3,-2,-1,1,2,3
         target_base -= norm * HOR_SPEED;  //inverted, idkw
     }
-    switch (ver) {
+    switch (ver) {  // 0 and 7 are reserved
       case 0:
         break;
       case 7:
@@ -93,30 +101,38 @@ void loop() {
       target_shoulder = 0;
     }
     ///////////////////////////////////
- 
-    
   }
-  if(curr_step == 0){
+  ////////INTERPOLATION/////////////////
+  // quando ricevo un nuovo messaggio, ricalcolo gli step size, sempre partendo dalla posizione attuale, non da quella target precedente. {magari rallenta la mira?}
+  if (curr_step == 0) {  // se curr_step è 0, significa nuovo messaggio, ricalcolo gli step size
     int hor_offset = target_base - step_base;
     step_size_hor = hor_offset / IN_STEPS;
-    
+
     int ver_offset = target_shoulder - step_shoulder;
     step_size_ver = ver_offset / IN_STEPS;
   }
-  if(curr_step < IN_STEPS){
+  if (curr_step < IN_STEPS) {  // eseguo movimento parziale
     step_base = step_base + step_size_hor;
     step_shoulder = step_shoulder + step_size_ver;
-    Serial.println(curr_step);
     curr_step++;
-  }else{
+  } else {
     step_base = target_base;
     step_shoulder = target_shoulder;
   }
-  ////Set the positions
+  ////////////////////////////////////
+  // imposta posizioni ai servo
   base.write(map(step_base, 0, 180, 0, 110));
   shoulder.write(map(step_shoulder, 0, 180, 40, 165));  //mapped for limiting correctly the range to the phisical world (non spaccarsi spingendo il servo dove non può andare)
-  //map è necessario perchè non è possibile limitare il range tramite i timing di servo.attach 
-  delay(TICK_TIME);
+  //map() è necessario perchè non è possibile limitare il range tramite i timing di servo.attach
+  //delay(min(TICK_TIME,max(0, TICK_TIME - (millis() - exectime))));
+  delayMicroseconds(TICK_TIME);
+  int n = (micros() - exectime);
+  if (start + 1000 < millis()) {
+    //Serial.println(counter);
+    
+    counter = 0;
+    start = millis();
+  }
 }
 
 
