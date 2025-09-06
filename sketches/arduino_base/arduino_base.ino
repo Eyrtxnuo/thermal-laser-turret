@@ -38,13 +38,8 @@ void setup() {
     ;  // Wait for serial port to connect
 }
 
-int start = 0;
-int counter = 0;
 
-int exectime;  // usata per calcolare tempo di esecuzione del loop per ricalcolare il delay. (Il loop può essere eseguito fino a 4000 volte al secondo)
 void loop() {
-  counter++;
-  exectime = micros();
   if (Serial.available()) {
     char c;
     c = Serial.read();
@@ -124,15 +119,7 @@ void loop() {
   base.write(map(step_base, 0, 180, 0, 110));
   shoulder.write(map(step_shoulder, 0, 180, 40, 165));  //mapped for limiting correctly the range to the phisical world (non spaccarsi spingendo il servo dove non può andare)
   //map() è necessario perchè non è possibile limitare il range tramite i timing di servo.attach
-  //delay(min(TICK_TIME,max(0, TICK_TIME - (millis() - exectime))));
   delayMicroseconds(TICK_TIME);
-  int n = (micros() - exectime);
-  if (start + 1000 < millis()) {
-    //Serial.println(counter);
-    
-    counter = 0;
-    start = millis();
-  }
 }
 
 
