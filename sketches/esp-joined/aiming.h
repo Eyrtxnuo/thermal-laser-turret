@@ -44,7 +44,7 @@ const float kernel[KER_W][KER_H] = {
 inline int kerTot(const float kernel[KER_W][KER_H], int w, int h, int sx, int sy);
 void applyBlur(float* frame, float* blurred);
 
-int median(float* frame);
+float median(float* frame);
 
 /////// QuickSelect code //////////////////////
 void swap(float* a, float* b);

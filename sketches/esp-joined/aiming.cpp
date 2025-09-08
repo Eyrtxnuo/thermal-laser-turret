@@ -87,8 +87,7 @@ void applyBlur(float* frame, float* blurred) {
 
 }
 
-float kthSmallest(float*, int, int, int);
-int median(float* frame) {
+float median(float* frame) {
   return kthSmallest(frame, 0, (IMG_W * IMG_H) -1, (IMG_W * IMG_H) / 2);
 }
 
