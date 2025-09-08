@@ -274,8 +274,11 @@ const char *html PROGMEM = R"rawliteral(
 						const resp2 = await fetch('/mimage', { cache: 'no-store' });
 						if (!resp2.ok) throw new Error('Failed to fetch classification data');
 						const rsp2 = await resp2.arrayBuffer();
-						
-						const byteArray = new Int8Array(rsp2);
+
+						// First two bytes are the threshold
+						let threshold = ((new Int16Array(rsp2, 0, 1))[0] + 19457) / 128.0; // da short storto a float
+						rangeText.textContent = `Threshold: ${threshold.toFixed(1)}°C`;
+						const byteArray = new Int8Array(rsp2, 2); // skip threshold bytes
 						const imageData2 = ctx.createImageData(canvas.width, canvas.height);
 						const data2 = imageData2.data;
 						for (let i = 0; i < byteArray.length && i < canvas.width * canvas.height; i++) {
@@ -309,7 +312,6 @@ const char *html PROGMEM = R"rawliteral(
 							data2[di + 3] = 255; // always full opacity
 						}
 						ctx.putImageData(imageData2, 0, 0);
-						rangeText.textContent = `Target map`;
 						break;
 				}
 				// Status updates

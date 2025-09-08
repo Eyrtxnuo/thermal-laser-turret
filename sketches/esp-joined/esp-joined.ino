@@ -33,7 +33,7 @@ float frame[IMG_W * IMG_H];
 float blurred[IMG_W * IMG_H];
 
 short cnvrtImg[IMG_W * IMG_H];
-byte mapImg[IMG_W * IMG_H];
+byte mapImg[IMG_W * IMG_H+ 2]; //first 2 bytes are reserved to send the current treshold
 
 #ifdef AP_SSID
 const char *ssid = AP_SSID;
@@ -209,7 +209,7 @@ void setup() {
   });
   server.on("/mimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // send mapping of pixel status. 0 = background, 1 = foreground, 2 = targeted, 3 = target ma background
     for (int i = 0; i < IMG_W * IMG_H; i++) {
-      mapImg[i] = (frame[i]>background_treshold)?1:0; 
+      mapImg[i+2] = (frame[i]>background_treshold)?1:0; 
     }
     tempP max = getMaxPoint(frame);//target
     if(max.temp>background_treshold+2){
@@ -217,6 +217,7 @@ void setup() {
     }else{
       mapImg[max.y*IMG_W + max.x] = 3; //target background
     }
+    *((short*)&mapImg[0]) = (short)((background_treshold * 128) - 19457);  //salva il treshold nel formato numerico di /dimage, nelle posizioni 0 e 1 dell'array (trasforma il puntatore ad array di byte in puntatore a short per scrivere in cella 0 che nell'array di byte sono le celle 1 e 2)
     request->send(200, "application/octet-stream", (const uint8_t*)mapImg, sizeof(mapImg));
   });
 
