@@ -114,19 +114,19 @@ const char *html PROGMEM = R"rawliteral(
 	<nav class="navbar bg-dark fixed-top shadow-sm py-2 px-3">
 		<span class="navbar-brand mb-0 h6">Self aiming laser turret</span>
 		<div class="d-flex gap-3 small">
-			<span id="heapText" class="badge text-bg-secondary status-badge" data-bs-toggle="tooltip" data-bs-title="0 / 368000 B" data-bs-placement="bottom">
+			<span id="heapText" class="badge text-bg-secondary status-badge" data-bs-toggle="tooltip"
+				data-bs-title="0 / 368000 B" data-bs-placement="bottom">
 				Heap: <span class="heap-perc">--</span>
 
 				<div class="progress" style="display:inline-block; width:100px; height:7px;">
-				  <div class="progress-bar"
-					  role="progressbar"
-					  style="width:0; height:100%;">
-				  </div>
+					<div class="progress-bar" role="progressbar" style="width:0; height:100%;">
+					</div>
 				</div>
 
 			</span>
-			<span id="resetText" class="badge text-bg-info status-badge" data-bs-toggle="tooltip" data-bs-title=" " data-bs-placement="bottom" data-bs-animation="false">
-			  Last Reset: <span class="reset-status">--</span>
+			<span id="resetText" class="badge text-bg-info status-badge" data-bs-toggle="tooltip" data-bs-title=" "
+				data-bs-placement="bottom" data-bs-animation="false">
+				Last Reset: <span class="reset-status">--</span>
 			</span>
 			<span id="coreTempText" class="badge text-bg-primary status-badge">Core: --°C</span>
 			<span id="wifiText" class="badge text-bg-success status-badge">WiFi: -- </span>
@@ -137,6 +137,7 @@ const char *html PROGMEM = R"rawliteral(
 
 	<main class="main-wrapper container d-flex flex-column justify-content-center align-items-center py-4">
 		<!-- Canvas on top -->
+
 		<div id="tempLabel" class="position-fixed bg-dark text-light p-1 rounded"
 			style="opacity:0;pointer-events:none;transition:opacity 0.2s;font-size:0.9rem;z-index:10;">Temp: --°C</div>
 		<div class="mb-4 text-center stream-wrapper">
@@ -145,6 +146,7 @@ const char *html PROGMEM = R"rawliteral(
 				<span id="fpsText" class="badge text-bg-info status-badge">FPS: --</span>
 				<span id="rangeText" class="badge text-bg-warning text-dark status-badge">Range: --</span>
 			</div>
+
 			<canvas id="thermalCanvas" width="32" height="24" aria-label="Thermal image"></canvas>
 
 			<div class="form-text text-secondary mt-2">Live thermal feed (32x24)</div>
@@ -184,6 +186,7 @@ const char *html PROGMEM = R"rawliteral(
 
 
 		//My code
+		let canvasPage = 1; // thermalheatmap = 1, pixel class map = 2
 
 		let lastVals = Array(32 * 24).fill(0);
 
@@ -228,49 +231,95 @@ const char *html PROGMEM = R"rawliteral(
 		async function updateFrame() {
 			const frameStart = performance.now();
 			try {
-				const rsp = await (await fetch('/dimage', { cache: 'no-store' })).arrayBuffer();
+				switch (canvasPage) {
+					case 1:
+						const resp = await fetch('/dimage', { cache: 'no-store' });
+						if (!resp.ok) throw new Error('Failed to fetch thermal image');
+						const rsp = await resp.arrayBuffer();
 
-				const int16Array = new Int16Array(rsp);
-				const vals = [];
-				for (let i = 0; i < int16Array.length; i++) {
-					vals[i] = (int16Array[i] + 19457) / 128.0; // da short storto a float (offset 19457 e 7 bit decimali)
+						const int16Array = new Int16Array(rsp);
+						const vals = [];
+						for (let i = 0; i < int16Array.length; i++) {
+							vals[i] = (int16Array[i] + 19457) / 128.0; // da short storto a float (offset 19457 e 7 bit decimali)
+						}
+
+						//let vals = rsp.trim().split(/\s+/).map(Number).filter(v => !Number.isNaN(v));
+
+						if (vals.length === 0) throw new Error('No data');
+						let max = -Infinity, min = Infinity, maxIndex = 0;
+						for (let i = 0; i < vals.length; i++) { const v = vals[i]; if (v > max) { max = v; maxIndex = i; } if (v < min) min = v; }
+						const span = max - min || 1;
+						lastVals = vals;
+
+						// Draw image
+						const imageData = ctx.createImageData(canvas.width, canvas.height);
+						const data = imageData.data;
+						for (let i = 0; i < vals.length && i < canvas.width * canvas.height; i++) {
+							const norm = (vals[i] - min) / span; // 0..1
+							const [r, g, b] = thermalColor(norm);
+							const di = i * 4;
+							data[di] = r;
+							data[di + 1] = g;
+							data[di + 2] = b;
+							data[di + 3] = 255;
+						}
+						ctx.putImageData(imageData, 0, 0);
+
+						rangeText.textContent = `Range: ${min.toFixed(1)} - ${max.toFixed(1)}`;
+						if (lastX > 0 && lastX < canvas.width && lastY > 0 && lastY < canvas.height) {
+							tempLabel.textContent = `Temp: ${lastVals[lastY * 32 + lastX].toFixed(1)}°C`;
+						}
+						break;
+					case 2:
+						const resp2 = await fetch('/mimage', { cache: 'no-store' });
+						if (!resp2.ok) throw new Error('Failed to fetch classification data');
+						const rsp2 = await resp2.arrayBuffer();
+						
+						const byteArray = new Int8Array(rsp2);
+						const imageData2 = ctx.createImageData(canvas.width, canvas.height);
+						const data2 = imageData2.data;
+						for (let i = 0; i < byteArray.length && i < canvas.width * canvas.height; i++) {
+							const di = i * 4;
+							switch (byteArray[i]) {
+								case 0: // background
+									data2[di] = 0;
+									data2[di + 1] = 0;
+									data2[di + 2] = 0;
+									break;
+								case 1: // hot object
+									data2[di] = 255;
+									data2[di + 1] = 255;
+									data2[di + 2] = 255;
+									break;
+								case 2: // target
+									data2[di] = 255;
+									data2[di + 1] = 0;
+									data2[di + 2] = 0;
+									break;
+								case 3: // target 
+									data2[di] = 0;
+									data2[di + 1] = 255;
+									data2[di + 2] = 255;
+									break;
+								default: // unknown
+									data2[di] = 128;
+									data2[di + 1] = 128;
+									data2[di + 2] = 128;
+							}
+							data2[di + 3] = 255; // always full opacity
+						}
+						ctx.putImageData(imageData2, 0, 0);
+						rangeText.textContent = `Target map`;
+						break;
 				}
-
-				//let vals = rsp.trim().split(/\s+/).map(Number).filter(v => !Number.isNaN(v));
-
-				if (vals.length === 0) throw new Error('No data');
-				let max = -Infinity, min = Infinity, maxIndex = 0;
-				for (let i = 0; i < vals.length; i++) { const v = vals[i]; if (v > max) { max = v; maxIndex = i; } if (v < min) min = v; }
-				const span = max - min || 1;
-				lastVals = vals;
-
-				// Draw image
-				const imageData = ctx.createImageData(canvas.width, canvas.height);
-				const data = imageData.data;
-				for (let i = 0; i < vals.length && i < canvas.width * canvas.height; i++) {
-					const norm = (vals[i] - min) / span; // 0..1
-					const [r, g, b] = thermalColor(norm);
-					const di = i * 4;
-					data[di] = r;
-					data[di + 1] = g;
-					data[di + 2] = b;
-					data[di + 3] = 255;
-				}
-				ctx.putImageData(imageData, 0, 0);
-
-
 				// Status updates
 				const now = performance.now();
 				const fps = 1000 / (now - lastFrameTs);
 				lastFrameTs = now;
 				statusText.textContent = 'Status: OK';
 				fpsText.textContent = `FPS: ${fps.toFixed(1)}`;
-				rangeText.textContent = `Range: ${min.toFixed(1)} - ${max.toFixed(1)}`;
 
-				if (lastX > 0 && lastX < canvas.width && lastY > 0 && lastY < canvas.height) {
-					tempLabel.textContent = `Temp: ${lastVals[lastY * 32 + lastX].toFixed(1)}°C`;
-					return;
-				}
+				
 			} catch (e) {
 				statusText.textContent = 'Status: ERR';
 				console.error(e);
@@ -346,10 +395,10 @@ const char *html PROGMEM = R"rawliteral(
 				if (resetTooltipInstance) {
 					resetTooltipInstance.setContent({ '.tooltip-inner': resetVerbose });
 				}
-				if(safeResetReason(parseInt(resetReason))){
+				if (safeResetReason(parseInt(resetReason))) {
 					resetText.classList.remove('text-bg-danger');
 					resetText.classList.add('text-bg-info');
-				}else{
+				} else {
 					resetText.classList.remove('text-bg-info');
 					resetText.classList.add('text-bg-danger');
 				}
@@ -413,6 +462,10 @@ const char *html PROGMEM = R"rawliteral(
 
 		let lastX = -1, lastY = -1;
 		canvas.addEventListener('mousemove', (event) => {
+			if(canvasPage !== 1){
+				tempLabel.style.opacity = '0';
+				return;
+			}
 			// Get the on-screen coordinates relative to the canvas.
 			const offsetX = event.offsetX;
 			const offsetY = event.offsetY;
@@ -437,6 +490,12 @@ const char *html PROGMEM = R"rawliteral(
 		canvas.addEventListener('mouseleave', () => {
 			tempLabel.style.opacity = '0';
 		});
+		canvas.addEventListener('click', (event) => {
+			// Change view to pixels classification and back
+			tempLabel.style.opacity = '0';// hide label on click (available only on thermal view)
+			canvasPage = 1 + (canvasPage)%2; // toggle 1-2
+			ctx.clearRect(0, 0, canvas.width, canvas.height); // clear canvas to have an instant feedback
+		});
 
 
 
@@ -448,70 +507,63 @@ const char *html PROGMEM = R"rawliteral(
 
 
 
-
-
-
-
-//////////////////Reset reason decoding ////////////////////////
+		//////////////////Reset reason decoding ////////////////////////
 		// Reset statuses from esp_system.h
 		function reasonValToCode(val) {
-			switch ( val )
-			{
-				case 0 : return "RST_UNKNOWN";       	/**<0,  Reset reason can not be determined*/
-				case 1 : return "RST_POWERON";       	/**<1,  Reset due to power-on event*/
-				case 2 : return "RST_EXT";           	/**<2,  Reset by external pin (not applicable for ESP32)*/
-				case 3 : return "RST_SW";            	/**<3,  Software reset via esp_restart*/
-				case 4 : return "RST_PANIC";         	/**<4,  Software reset due to exception/panic*/
-				case 5 : return "RST_INT_WDT";      	/**<5,  Reset (software or hardware) due to interrupt watchdog*/
-				case 6 : return "RST_TASK_WDT";    	/**<6,  Reset due to task watchdog*/
-				case 7 : return "RST_WDT";         	/**<7,  Reset due to other watchdogs*/
-				case 8 : return "RST_DEEPSLEEP";  	/**<8,  Reset after exiting deep sleep mode*/
-				case 9 : return "RST_BROWNOUT";  		/**<9,  Brownout reset (software or hardware)*/
-				case 10 : return "RST_SDIO";       	/**<10, Reset over SDIO*/
-				case 11 : return "RST_USB";        	/**<11, Reset by USB peripheral*/
-				case 12 : return "RST_JTAG";      	/**<12, Reset by JTAG*/
-				case 13 : return "RST_EFUSE";     	/**<13, Reset due to efuse error*/
-				case 14 : return "RST_PWR_GLITCH"; 	/**<14, Reset due to power glitch detected*/
-				case 15 : return "RST_CPU_LOCKUP"; 	/**<15, Reset due to CPU lock up (double exception)*/
-				default : return "NO_MEAN";       		/** Reset id not know */
-				
+			switch (val) {
+				case 0: return "RST_UNKNOWN";       	/**<0,  Reset reason can not be determined*/
+				case 1: return "RST_POWERON";       	/**<1,  Reset due to power-on event*/
+				case 2: return "RST_EXT";           	/**<2,  Reset by external pin (not applicable for ESP32)*/
+				case 3: return "RST_SW";            	/**<3,  Software reset via esp_restart*/
+				case 4: return "RST_PANIC";         	/**<4,  Software reset due to exception/panic*/
+				case 5: return "RST_INT_WDT";      	/**<5,  Reset (software or hardware) due to interrupt watchdog*/
+				case 6: return "RST_TASK_WDT";    	/**<6,  Reset due to task watchdog*/
+				case 7: return "RST_WDT";         	/**<7,  Reset due to other watchdogs*/
+				case 8: return "RST_DEEPSLEEP";  	/**<8,  Reset after exiting deep sleep mode*/
+				case 9: return "RST_BROWNOUT";  		/**<9,  Brownout reset (software or hardware)*/
+				case 10: return "RST_SDIO";       	/**<10, Reset over SDIO*/
+				case 11: return "RST_USB";        	/**<11, Reset by USB peripheral*/
+				case 12: return "RST_JTAG";      	/**<12, Reset by JTAG*/
+				case 13: return "RST_EFUSE";     	/**<13, Reset due to efuse error*/
+				case 14: return "RST_PWR_GLITCH"; 	/**<14, Reset due to power glitch detected*/
+				case 15: return "RST_CPU_LOCKUP"; 	/**<15, Reset due to CPU lock up (double exception)*/
+				default: return "NO_MEAN";       		/** Reset id not know */
+
 			}
 		}
-		function reasonValToText(val){
-			switch ( val )
-			{
-				case 0  : return "Reset reason can not be determined";
-				case 1  : return "Reset due to power-on event";
-				case 2  : return "Reset by external pin";
-				case 3  : return "Software reset via esp_restart";
-				case 4  : return "Software reset due to exception/panic";
-				case 5  : return "Reset (software or hardware) due to interrupt watchdog";
-				case 6  : return "Reset due to task watchdog";
-				case 7  : return "Reset due to other watchdogs";
-				case 8  : return "Reset after exiting deep sleep mode";
-				case 9  : return "Brownout reset (software or hardware)";
-				case 10 : return "Reset over SDIO (What?)";
-				case 11 : return "Reset by USB peripheral";
-				case 12 : return "Reset by JTAG";
-				case 13 : return "Reset due to efuse error";
-				case 14 : return "Reset due to power glitch detected";
-				case 15 : return "Reset due to CPU lock up (double exception)";
-				default : return "Reset id not know";
+		function reasonValToText(val) {
+			switch (val) {
+				case 0: return "Reset reason can not be determined";
+				case 1: return "Reset due to power-on event";
+				case 2: return "Reset by external pin";
+				case 3: return "Software reset via esp_restart";
+				case 4: return "Software reset due to exception/panic";
+				case 5: return "Reset (software or hardware) due to interrupt watchdog";
+				case 6: return "Reset due to task watchdog";
+				case 7: return "Reset due to other watchdogs";
+				case 8: return "Reset after exiting deep sleep mode";
+				case 9: return "Brownout reset (software or hardware)";
+				case 10: return "Reset over SDIO (What?)";
+				case 11: return "Reset by USB peripheral";
+				case 12: return "Reset by JTAG";
+				case 13: return "Reset due to efuse error";
+				case 14: return "Reset due to power glitch detected";
+				case 15: return "Reset due to CPU lock up (double exception)";
+				default: return "Reset id not know";
 			}
 		}
-		function safeResetReason(val){
-			switch ( val )
-			{
-				case 1  :
-				case 2  :
-				case 3  :
-				case 8  :
-				case 11 :
-				case 12 : return true;
-				default : return false;
+		function safeResetReason(val) {
+			switch (val) {
+				case 1:
+				case 2:
+				case 3:
+				case 8:
+				case 11:
+				case 12: return true;
+				default: return false;
 			}
 		}
-/////////////////////////////////////////////////////////////////
+		/////////////////////////////////////////////////////////////////
 	</script>
 </body>
 

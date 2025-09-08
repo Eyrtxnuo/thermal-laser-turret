@@ -211,8 +211,8 @@ void setup() {
     for (int i = 0; i < IMG_W * IMG_H; i++) {
       mapImg[i] = (frame[i]>background_treshold)?1:0; 
     }
-    tempP max = getMaxPoint(blurred);//target reale (immagine sfocata)
-    if(max.temp>background_treshold){
+    tempP max = getMaxPoint(frame);//target
+    if(max.temp>background_treshold+2){
       mapImg[max.y*IMG_W + max.x] = 2; //target
     }else{
       mapImg[max.y*IMG_W + max.x] = 3; //target background
@@ -362,12 +362,12 @@ void loop() {
 
   ////////FRAME ELABORATION//////////
 
-  if(autoaim){
     
-    applyBlur(frame, blurred);
-    background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*median(blurred));
+  applyBlur(frame, blurred);
+  background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*median(frame));
+  if(autoaim){
     auto point = getMaxPoint(frame);
-    if (point.temp > background_treshold) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
+    if (point.temp > background_treshold+2) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
       auto ofs = calcOffsets(point);
       sendCmdAim(offsetToMsg(ofs));
     }
