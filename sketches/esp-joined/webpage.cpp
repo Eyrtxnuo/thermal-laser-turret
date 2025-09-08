@@ -6,6 +6,7 @@
 const char *html PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -23,9 +24,11 @@ const char *html PROGMEM = R"rawliteral(
 			color: #f8f9fa;
 			font-family: system-ui, Arial, sans-serif;
 		}
+
 		.main-wrapper {
 			min-height: calc(100vh - 56px);
 		}
+
 		#thermalCanvas {
 			/* Increased ~35% from 320x240 to 432x324 */
 			width: 432px;
@@ -111,8 +114,22 @@ const char *html PROGMEM = R"rawliteral(
 	<nav class="navbar bg-dark fixed-top shadow-sm py-2 px-3">
 		<span class="navbar-brand mb-0 h6">Self aiming laser turret</span>
 		<div class="d-flex gap-3 small">
+			<span id="heapText" class="badge text-bg-secondary status-badge" data-bs-toggle="tooltip" data-bs-title="191257 / 368000 B" data-bs-placement="bottom">
+				Heap: <span class="heap-perc">25%</span>
+
+				<div class="progress" style="display:inline-block; width:100px; height:7px;">
+				  <div class="progress-bar"
+					  role="progressbar"
+					  style="width:25%; height:100%;">
+				  </div>
+				</div>
+
+			</span>
+			<span id="resetText" class="badge text-bg-info status-badge" data-bs-toggle="tooltip" data-bs-title=" " data-bs-placement="bottom" data-bs-animation="false">
+			  Last Reset: <span class="reset-status">--</span>
+			</span>
 			<span id="coreTempText" class="badge text-bg-primary status-badge">Core: --°C</span>
-			<span id="wifiText" class="badge text-bg-success status-badge">WiFi: -- dBm</span>
+			<span id="wifiText" class="badge text-bg-success status-badge">WiFi: -- </span>
 		</div>
 	</nav>
 
@@ -120,7 +137,8 @@ const char *html PROGMEM = R"rawliteral(
 
 	<main class="main-wrapper container d-flex flex-column justify-content-center align-items-center py-4">
 		<!-- Canvas on top -->
-		<div id="tempLabel" class="position-fixed bg-dark text-light p-1 rounded" style="opacity:0;pointer-events:none;transition:opacity 0.2s;font-size:0.9rem;z-index:10;">Temp: --°C</div>
+		<div id="tempLabel" class="position-fixed bg-dark text-light p-1 rounded"
+			style="opacity:0;pointer-events:none;transition:opacity 0.2s;font-size:0.9rem;z-index:10;">Temp: --°C</div>
 		<div class="mb-4 text-center stream-wrapper">
 			<div class="overlay-status" id="overlay-status">
 				<span id="statusText" class="badge text-bg-secondary status-badge">Status: Init</span>
@@ -160,6 +178,13 @@ const char *html PROGMEM = R"rawliteral(
 		crossorigin="anonymous"></script>
 
 	<script>
+		//Tooltip initialization
+		const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]')
+		const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl))
+
+
+		//My code
+
 		let lastVals = Array(32 * 24).fill(0);
 
 		// Build button matrix
@@ -207,8 +232,8 @@ const char *html PROGMEM = R"rawliteral(
 
 				const int16Array = new Int16Array(rsp);
 				const vals = [];
-				for(let i = 0; i < int16Array.length; i++){
-					vals[i] = (int16Array[i] + 19457) /128.0; // da short storto a float (offset 19457 e 7 bit decimali)
+				for (let i = 0; i < int16Array.length; i++) {
+					vals[i] = (int16Array[i] + 19457) / 128.0; // da short storto a float (offset 19457 e 7 bit decimali)
 				}
 
 				//let vals = rsp.trim().split(/\s+/).map(Number).filter(v => !Number.isNaN(v));
@@ -285,7 +310,48 @@ const char *html PROGMEM = R"rawliteral(
 					sw.disabled = false;
 				}
 
+				// Heap
+				const heapUsed = parseInt(vals[3]);
+				const heapTotal = 327680; // fixed
+				const heapPerc = Math.round((heapUsed / heapTotal) * 100);
+				const heapText = document.getElementById('heapText');
+				heapText.querySelector('.heap-perc').textContent = `${heapPerc}%`;
+				heapText.setAttribute('data-bs-title', `${heapUsed} / ${heapTotal} KB`);
+				heapText.querySelector('.progress-bar').style.width = `${heapPerc}%`;
+				if (heapPerc < 75) {
+					heapText.querySelector('.progress-bar').classList.add('text-bg-primary');
+					heapText.querySelector('.progress-bar').classList.remove('text-bg-warning', 'text-bg-danger');
+				} else if (heapPerc < 85) {
+					heapText.querySelector('.progress-bar').classList.add('text-bg-warning');
+					heapText.querySelector('.progress-bar').classList.remove('text-bg-primary', 'text-bg-danger');
+				} else {
+					heapText.querySelector('.progress-bar').classList.add('text-bg-danger');
+					heapText.querySelector('.progress-bar').classList.remove('text-bg-primary', 'text-bg-warning');
+				}
+				const tooltipInstance = bootstrap.Tooltip.getInstance(heapText);
+				if (tooltipInstance) {
+					tooltipInstance.setContent({ '.tooltip-inner': `${heapUsed} / ${heapTotal} KB` });
+				}
+				// Reset reason
 
+				const resetReason = vals[4] || "-1";
+				let resetCode = reasonValToCode(parseInt(resetReason));
+				let resetVerbose = reasonValToText(parseInt(resetReason));
+				const resetText = document.querySelector('#resetText');
+				const resetTextEl = resetText.querySelector('.reset-status');
+				resetTextEl.textContent = `${resetCode}`;
+				resetText.setAttribute('data-bs-title', resetVerbose);
+				const resetTooltipInstance = bootstrap.Tooltip.getInstance(resetText);
+				if (resetTooltipInstance) {
+					resetTooltipInstance.setContent({ '.tooltip-inner': resetVerbose });
+				}
+				if(safeResetReason(parseInt(resetReason))){
+					resetText.classList.remove('text-bg-danger');
+					resetText.classList.add('text-bg-info');
+				}else{
+					resetText.classList.remove('text-bg-info');
+					resetText.classList.add('text-bg-danger');
+				}
 			} catch (e) {
 				console.error(e);
 				//clearInterval(telInt);
@@ -342,18 +408,18 @@ const char *html PROGMEM = R"rawliteral(
 		});
 
 		const scaleFactor = canvas.width / canvas.clientWidth;
-		console.log("Scale factor:", (1/scaleFactor).toFixed(3));
+		console.log("Scale factor:", (1 / scaleFactor).toFixed(3));
 
 		let lastX = -1, lastY = -1;
 		canvas.addEventListener('mousemove', (event) => {
-            // Get the on-screen coordinates relative to the canvas.
-            const offsetX = event.offsetX;
-            const offsetY = event.offsetY;
+			// Get the on-screen coordinates relative to the canvas.
+			const offsetX = event.offsetX;
+			const offsetY = event.offsetY;
 
-            // Apply the scaling factor to get the coordinates in the 10x10 pixel grid.
-            const x = Math.floor(offsetX * scaleFactor);
-            const y = Math.floor(offsetY * scaleFactor);
-			lastX = x; 
+			// Apply the scaling factor to get the coordinates in the 10x10 pixel grid.
+			const x = Math.floor(offsetX * scaleFactor);
+			const y = Math.floor(offsetY * scaleFactor);
+			lastX = x;
 			lastY = y;
 
 
@@ -366,10 +432,80 @@ const char *html PROGMEM = R"rawliteral(
 			tempLabel.style.opacity = '1';
 			tempLabel.style.left = `${event.clientX + 15}px`;
 			tempLabel.style.top = `calc(${event.clientY}px - 1em)`;
-        });
+		});
 		canvas.addEventListener('mouseleave', () => {
 			tempLabel.style.opacity = '0';
 		});
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+//////////////////Reset reason decoding ////////////////////////
+		// Reset statuses from https://espressif-docs.readthedocs-hosted.com/projects/arduino-esp32/en/latest/api/reset_reason.html
+		function reasonValToCode(val) {
+			switch ( val )
+			{
+				case 1 : return "POWERON_RESET";          /**<1,  Vbat power on reset*/
+				case 3 : return "SW_RESET";               /**<3,  Software reset digital core*/
+				case 4 : return "OWDT_RESET";             /**<4,  Legacy watch dog reset digital core*/
+				case 5 : return "DEEPSLEEP_RESET";        /**<5,  Deep Sleep reset digital core*/
+				case 6 : return "SDIO_RESET";             /**<6,  Reset by SLC module, reset digital core*/
+				case 7 : return "TG0WDT_SYS_RESET";       /**<7,  Timer Group0 Watch dog reset digital core*/
+				case 8 : return "TG1WDT_SYS_RESET";       /**<8,  Timer Group1 Watch dog reset digital core*/
+				case 9 : return "RTCWDT_SYS_RESET";       /**<9,  RTC Watch dog Reset digital core*/
+				case 10 : return "INTRUSION_RESET";       /**<10, Instrusion tested to reset CPU*/
+				case 11 : return "TGWDT_CPU_RESET";       /**<11, Time Group reset CPU*/
+				case 12 : return "SW_CPU_RESET";          /**<12, Software reset CPU*/
+				case 13 : return "RTCWDT_CPU_RESET";      /**<13, RTC Watch dog Reset CPU*/
+				case 14 : return "EXT_CPU_RESET";         /**<14, for APP CPU, reseted by PRO CPU*/
+				case 15 : return "RTCWDT_BROWN_OUT_RESET";/**<15, Reset when the vdd voltage is not stable*/
+				case 16 : return "RTCWDT_RTC_RESET";      /**<16, RTC Watch dog reset digital core and rtc module*/
+				default : return "NO_MEAN";
+			}
+		}
+		function reasonValToText(val){
+			switch ( val )
+			{
+				case 1  : return "Vbat power on reset";
+				case 3  : return "Software reset digital core";
+				case 4  : return "Legacy watch dog reset digital core";
+				case 5  : return "Deep Sleep reset digital core";
+				case 6  : return "Reset by SLC module, reset digital core";
+				case 7  : return "Timer Group0 Watch dog reset digital core";
+				case 8  : return "Timer Group1 Watch dog reset digital core";
+				case 9  : return "RTC Watch dog Reset digital core";
+				case 10 : return "Instrusion tested to reset CPU";
+				case 11 : return "Time Group reset CPU";
+				case 12 : return "Software reset CPU";
+				case 13 : return "RTC Watch dog Reset CPU";
+				case 14 : return "for APP CPU, reseted by PRO CPU";
+				case 15 : return "Reset when the vdd voltage is not stable";
+				case 16 : return "RTC Watch dog reset digital core and rtc module";
+				default : return "NO_MEAN";
+			}
+		}
+		function safeResetReason(val){
+			switch ( val )
+			{
+				case 1  :
+				case 3  :
+				case 5  :
+				case 12 : return true;
+				default : return false;
+			}
+		}
+/////////////////////////////////////////////////////////////////
 	</script>
 </body>
 

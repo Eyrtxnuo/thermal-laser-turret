@@ -281,10 +281,7 @@ void setup() {
     [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {  // onBody handler, when body is complete
       
       // Convert binary data to a String.
-      String body = "";
-      for (size_t i = 0; i < len; i++) {
-        body += (char)data[i];
-      }
+      String body((char*)data, len);
       body.trim();
       if (body.equalsIgnoreCase("ON")) {
         autoaim = true;
@@ -365,11 +362,10 @@ void loop() {
 
   ////////FRAME ELABORATION//////////
 
-  background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*median(blurred));
-
   if(autoaim){
     
     applyBlur(frame, blurred);
+    background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*median(blurred));
     auto point = getMaxPoint(frame);
     if (point.temp > background_treshold) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
       auto ofs = calcOffsets(point);
