@@ -33,7 +33,7 @@ float frame[IMG_W * IMG_H];
 float blurred[IMG_W * IMG_H];
 
 short cnvrtImg[IMG_W * IMG_H];
-short mapImg[IMG_W * IMG_H];
+byte mapImg[IMG_W * IMG_H];
 
 #ifdef AP_SSID
 const char *ssid = AP_SSID;
@@ -211,7 +211,7 @@ void setup() {
     for (int i = 0; i < IMG_W * IMG_H; i++) {
       mapImg[i] = (frame[i]>background_treshold)?1:0; 
     }
-    Point max = getMaxPoint(blurred);//target reale (immagine sfocata)
+    tempP max = getMaxPoint(blurred);//target reale (immagine sfocata)
     if(max.temp>background_treshold){
       mapImg[max.y*IMG_W + max.x] = 2; //target
     }else{
@@ -269,7 +269,7 @@ void setup() {
     request->send(200, "text/plain", "OK");
   });
   server.on("/telemetry", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";" + (autoaim ? "ON" : "OFF") + ";");
+    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";" + (autoaim ? "ON" : "OFF") + ";" + String(esp_get_free_heap_size()) + ";" + String(esp_reset_reason()) + ";");
   });
   server.on("/aim", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/plain", autoaim ? "ON" : "OFF");
