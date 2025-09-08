@@ -20,8 +20,6 @@
 #define SDA 6
 #define SCL 9
 
-#define IMG_W 32
-#define IMG_H 24
 
 #include "environment.h"
 #include "webpage.h"
