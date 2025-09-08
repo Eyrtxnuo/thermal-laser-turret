@@ -33,6 +33,7 @@ float frame[IMG_W * IMG_H];
 float blurred[IMG_W * IMG_H];
 
 short cnvrtImg[IMG_W * IMG_H];
+short mapImg[IMG_W * IMG_H];
 
 #ifdef AP_SSID
 const char *ssid = AP_SSID;
@@ -47,6 +48,8 @@ const char *password = "1234567890";
 
 AsyncWebServer server(80);  //exactly like the normal <WebServer.h> but doesn't need server.handleClient();
 bool autoaim = true;
+
+float background_treshold; //initialized to median of first image.
 
 
 char applyChecksum(char msg) {
@@ -204,6 +207,18 @@ void setup() {
     }
     request->send(200, "application/octet-stream", (const uint8_t*)cnvrtImg, sizeof(cnvrtImg));
   });
+  server.on("/mimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // send mapping of pixel status. 0 = background, 1 = foreground, 2 = targeted, 3 = target ma background
+    for (int i = 0; i < IMG_W * IMG_H; i++) {
+      mapImg[i] = (frame[i]>background_treshold)?1:0; 
+    }
+    Point max = getMaxPoint(blurred);//target reale (immagine sfocata)
+    if(max.temp>background_treshold){
+      mapImg[max.y*IMG_W + max.x] = 2; //target
+    }else{
+      mapImg[max.y*IMG_W + max.x] = 3; //target background
+    }
+    request->send(200, "application/octet-stream", (const uint8_t*)mapImg, sizeof(mapImg));
+  });
 
 
   server.on("/btn", HTTP_GET, [](AsyncWebServerRequest *request) {
@@ -284,6 +299,7 @@ void setup() {
       }
     });
 
+
   ElegantOTA.begin(&server);  // Start ElegantOTA, registers routes on server
   server.begin();             //Start server
   Serial.println("HTTP server started");
@@ -318,10 +334,20 @@ void setup() {
   mlx.setRefreshRate(MLX90640_16_HZ);
 
   Serial.println("MLX90640 ready ✅");
+  
+  if (mlx.getFrame(frame) != 0) {
+    Serial.println("Failed to get init frame.");
+    background_treshold = 27; //standard value
+    #ifdef RGB_BUILTIN
+      setNEOColor(255, 255, 0);  //LED yellow on, warning.
+    #endif
+  } else{
+    background_treshold = median(frame);
+    #ifdef RGB_BUILTIN
+      setNEOColor(0, 255, 0);  //LED green on all ok.
+    #endif
+  }
 
-#ifdef RGB_BUILTIN
-  setNEOColor(0, 255, 0);  //LED green on all ok.
-#endif
 }
 
 
@@ -339,11 +365,13 @@ void loop() {
 
   ////////FRAME ELABORATION//////////
 
+  background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*median(blurred));
+
   if(autoaim){
     
     applyBlur(frame, blurred);
     auto point = getMaxPoint(frame);
-    if (point.temp > 27) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
+    if (point.temp > background_treshold) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
       auto ofs = calcOffsets(point);
       sendCmdAim(offsetToMsg(ofs));
     }
