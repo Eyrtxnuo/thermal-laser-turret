@@ -368,10 +368,10 @@ void loop() {
 
     
   applyBlur(frame, blurred);
-  background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*median(blurred));
+  background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*median(frame));
   if(autoaim){
     auto point = getMaxPoint(frame);//target
-    if (point.temp > background_treshold+2) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
+    if (point.temp > background_treshold+5) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
       auto ofs = calcOffsets(point);
       sendCmdAim(offsetToMsg(ofs));
     }
