@@ -282,7 +282,10 @@ void setup() {
     [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {  // onBody handler, when body is complete
       
       // Convert binary data to a String.
-      String body((char*)data, len);
+      String body = "";
+      for (size_t i = 0; i < len; i++) {
+        body += (char)data[i];
+      }
       body.trim();
       if (body.equalsIgnoreCase("ON")) {
         autoaim = true;
@@ -367,7 +370,7 @@ void loop() {
   applyBlur(frame, blurred);
   background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*median(blurred));
   if(autoaim){
-    auto point = getMaxPoint(blurred);//target
+    auto point = getMaxPoint(frame);//target
     if (point.temp > background_treshold+2) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
       auto ofs = calcOffsets(point);
       sendCmdAim(offsetToMsg(ofs));
