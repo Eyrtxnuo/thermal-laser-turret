@@ -114,13 +114,13 @@ const char *html PROGMEM = R"rawliteral(
 	<nav class="navbar bg-dark fixed-top shadow-sm py-2 px-3">
 		<span class="navbar-brand mb-0 h6">Self aiming laser turret</span>
 		<div class="d-flex gap-3 small">
-			<span id="heapText" class="badge text-bg-secondary status-badge" data-bs-toggle="tooltip" data-bs-title="191257 / 368000 B" data-bs-placement="bottom">
-				Heap: <span class="heap-perc">25%</span>
+			<span id="heapText" class="badge text-bg-secondary status-badge" data-bs-toggle="tooltip" data-bs-title="0 / 368000 B" data-bs-placement="bottom">
+				Heap: <span class="heap-perc">--</span>
 
 				<div class="progress" style="display:inline-block; width:100px; height:7px;">
 				  <div class="progress-bar"
 					  role="progressbar"
-					  style="width:25%; height:100%;">
+					  style="width:0; height:100%;">
 				  </div>
 				</div>
 
@@ -311,8 +311,9 @@ const char *html PROGMEM = R"rawliteral(
 				}
 
 				// Heap
-				const heapUsed = parseInt(vals[3]);
-				const heapTotal = 327680; // fixed
+				const heapFree = parseInt(vals[3]);
+				const heapTotal = 327680; // valore fisso
+				const heapUsed = heapTotal - heapFree;
 				const heapPerc = Math.round((heapUsed / heapTotal) * 100);
 				const heapText = document.getElementById('heapText');
 				heapText.querySelector('.heap-perc').textContent = `${heapPerc}%`;
@@ -452,55 +453,60 @@ const char *html PROGMEM = R"rawliteral(
 
 
 //////////////////Reset reason decoding ////////////////////////
-		// Reset statuses from https://espressif-docs.readthedocs-hosted.com/projects/arduino-esp32/en/latest/api/reset_reason.html
+		// Reset statuses from esp_system.h
 		function reasonValToCode(val) {
 			switch ( val )
 			{
-				case 1 : return "POWERON_RESET";          /**<1,  Vbat power on reset*/
-				case 3 : return "SW_RESET";               /**<3,  Software reset digital core*/
-				case 4 : return "OWDT_RESET";             /**<4,  Legacy watch dog reset digital core*/
-				case 5 : return "DEEPSLEEP_RESET";        /**<5,  Deep Sleep reset digital core*/
-				case 6 : return "SDIO_RESET";             /**<6,  Reset by SLC module, reset digital core*/
-				case 7 : return "TG0WDT_SYS_RESET";       /**<7,  Timer Group0 Watch dog reset digital core*/
-				case 8 : return "TG1WDT_SYS_RESET";       /**<8,  Timer Group1 Watch dog reset digital core*/
-				case 9 : return "RTCWDT_SYS_RESET";       /**<9,  RTC Watch dog Reset digital core*/
-				case 10 : return "INTRUSION_RESET";       /**<10, Instrusion tested to reset CPU*/
-				case 11 : return "TGWDT_CPU_RESET";       /**<11, Time Group reset CPU*/
-				case 12 : return "SW_CPU_RESET";          /**<12, Software reset CPU*/
-				case 13 : return "RTCWDT_CPU_RESET";      /**<13, RTC Watch dog Reset CPU*/
-				case 14 : return "EXT_CPU_RESET";         /**<14, for APP CPU, reseted by PRO CPU*/
-				case 15 : return "RTCWDT_BROWN_OUT_RESET";/**<15, Reset when the vdd voltage is not stable*/
-				case 16 : return "RTCWDT_RTC_RESET";      /**<16, RTC Watch dog reset digital core and rtc module*/
-				default : return "NO_MEAN";
+				case 0 : return "RST_UNKNOWN";       	/**<0,  Reset reason can not be determined*/
+				case 1 : return "RST_POWERON";       	/**<1,  Reset due to power-on event*/
+				case 2 : return "RST_EXT";           	/**<2,  Reset by external pin (not applicable for ESP32)*/
+				case 3 : return "RST_SW";            	/**<3,  Software reset via esp_restart*/
+				case 4 : return "RST_PANIC";         	/**<4,  Software reset due to exception/panic*/
+				case 5 : return "RST_INT_WDT";      	/**<5,  Reset (software or hardware) due to interrupt watchdog*/
+				case 6 : return "RST_TASK_WDT";    	/**<6,  Reset due to task watchdog*/
+				case 7 : return "RST_WDT";         	/**<7,  Reset due to other watchdogs*/
+				case 8 : return "RST_DEEPSLEEP";  	/**<8,  Reset after exiting deep sleep mode*/
+				case 9 : return "RST_BROWNOUT";  		/**<9,  Brownout reset (software or hardware)*/
+				case 10 : return "RST_SDIO";       	/**<10, Reset over SDIO*/
+				case 11 : return "RST_USB";        	/**<11, Reset by USB peripheral*/
+				case 12 : return "RST_JTAG";      	/**<12, Reset by JTAG*/
+				case 13 : return "RST_EFUSE";     	/**<13, Reset due to efuse error*/
+				case 14 : return "RST_PWR_GLITCH"; 	/**<14, Reset due to power glitch detected*/
+				case 15 : return "RST_CPU_LOCKUP"; 	/**<15, Reset due to CPU lock up (double exception)*/
+				default : return "NO_MEAN";       		/** Reset id not know */
+				
 			}
 		}
 		function reasonValToText(val){
 			switch ( val )
 			{
-				case 1  : return "Vbat power on reset";
-				case 3  : return "Software reset digital core";
-				case 4  : return "Legacy watch dog reset digital core";
-				case 5  : return "Deep Sleep reset digital core";
-				case 6  : return "Reset by SLC module, reset digital core";
-				case 7  : return "Timer Group0 Watch dog reset digital core";
-				case 8  : return "Timer Group1 Watch dog reset digital core";
-				case 9  : return "RTC Watch dog Reset digital core";
-				case 10 : return "Instrusion tested to reset CPU";
-				case 11 : return "Time Group reset CPU";
-				case 12 : return "Software reset CPU";
-				case 13 : return "RTC Watch dog Reset CPU";
-				case 14 : return "for APP CPU, reseted by PRO CPU";
-				case 15 : return "Reset when the vdd voltage is not stable";
-				case 16 : return "RTC Watch dog reset digital core and rtc module";
-				default : return "NO_MEAN";
+				case 0  : return "Reset reason can not be determined";
+				case 1  : return "Reset due to power-on event";
+				case 2  : return "Reset by external pin";
+				case 3  : return "Software reset via esp_restart";
+				case 4  : return "Software reset due to exception/panic";
+				case 5  : return "Reset (software or hardware) due to interrupt watchdog";
+				case 6  : return "Reset due to task watchdog";
+				case 7  : return "Reset due to other watchdogs";
+				case 8  : return "Reset after exiting deep sleep mode";
+				case 9  : return "Brownout reset (software or hardware)";
+				case 10 : return "Reset over SDIO (What?)";
+				case 11 : return "Reset by USB peripheral";
+				case 12 : return "Reset by JTAG";
+				case 13 : return "Reset due to efuse error";
+				case 14 : return "Reset due to power glitch detected";
+				case 15 : return "Reset due to CPU lock up (double exception)";
+				default : return "Reset id not know";
 			}
 		}
 		function safeResetReason(val){
 			switch ( val )
 			{
 				case 1  :
+				case 2  :
 				case 3  :
-				case 5  :
+				case 8  :
+				case 11 :
 				case 12 : return true;
 				default : return false;
 			}
