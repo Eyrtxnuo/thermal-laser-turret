@@ -108,3 +108,69 @@ void applyBlur(float* frame, float* blurred) {
   }
 
 }
+
+
+
+float kthSmallest(float*, int, int, int);
+int median(float* frame) {
+  return kthSmallest(frame, 0, (IMG_W * IMG_H) -1, (IMG_W * IMG_H) / 2);
+}
+
+
+
+
+/////// QuickSelect code //////////////////////
+void swap(float* a, float* b) {
+    float temp = *a;
+    *a = *b;
+    *b = temp;
+}
+
+// Partitions the array into three parts:
+// < pivot, == pivot, > pivot
+void threeWayPartition(float arr[], int l, int r, int& equal_start, int& equal_end) {
+    if (l > r) return;
+    int pivot_index = r;
+    float pivot = arr[pivot_index];
+    int i = l - 1; // All elements before i are less than pivot
+    int k = l;     // All elements before k are equal to pivot
+    int j = r;     // All elements after j are greater than pivot
+    while (k < j) {
+        if (arr[k] < pivot) {
+            i++;
+            swap(&arr[i], &arr[k]);
+            k++;
+        } else if (arr[k] == pivot) {
+            k++;
+        } else { // arr[k] > pivot
+            j--;
+            swap(&arr[k], &arr[j]);
+        }
+    }
+    swap(&arr[k], &arr[r]);
+    equal_start = i + 1;
+    equal_end = k;
+}
+
+float kthSmallest(float arr[], int l, int r, int k) {
+    // If k is not valid, return a sentinel value
+    if (k < 1 || k > r - l + 1) {
+        return -1.0; 
+    }
+    int equal_start, equal_end;
+    // Partition the array around a pivot
+    threeWayPartition(arr, l, r, equal_start, equal_end);
+    // Check which partition k-th element is in
+    if (k - 1 >= equal_start - l && k - 1 <= equal_end - l) {
+        return arr[equal_start];
+    }
+    // If k is in the "less than" partition
+    else if (k - 1 < equal_start - l) {
+        return kthSmallest(arr, l, equal_start - 1, k);
+    }
+    // If k is in the "greater than" partition
+    else {
+        return kthSmallest(arr, equal_end + 1, r, k - (equal_end - l + 1));
+    }
+}
+
