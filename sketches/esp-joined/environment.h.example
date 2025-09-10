@@ -6,9 +6,12 @@
   Crea una copia chiamata environment.h e modifica i valori secondo le tue esigenze.
 */
 
+#define AP_ENABLED 1 //1 per abilitare la modalità AP (access point wifi), 0 per disabilitarla
 #define AP_SSID "LaserTurret"
 #define AP_PASS "1234567890"
 
-#define STA_ENABLED 1 //0 per disabilitare la modalità STA (client), 1 per abilitarla
+#define STA_ENABLED 1 //1 per abilitare la modalità STA (client wifi), 0 per disabilitarla
 #define STA_SSID "Wifi AP"
 #define STA_PASS "0123456789"
+
+#define ESPNOW_ENABLED 0  //1 per abilitare il supporto alle comunicazioni ESPNOW (AP+STA+ESPNOW funziona, ma non consigliato).

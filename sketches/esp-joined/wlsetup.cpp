@@ -1,0 +1,91 @@
+#include "wlsetup.h"
+
+#include "environment.h"
+#if (!defined(AP_ENABLED) && !defined(STA_ENABLED) && !defined(ESPNOW_ENABLED)) || (AP_ENABLED == 0 && STA_ENABLED == 0 && ESPNOW_ENABLED == 0)
+#warning "At least one wireless mode should be enabled (AP, STA or ESPNOW). Enabling AP mode by default."       
+#define AP_ENABLED 1    
+#endif
+
+#if defined(AP_ENABLED) && (AP_ENABLED == 1) //imposta ssid e password, se non configurati imposta valori di default
+# ifdef AP_SSID
+const char *ssid = AP_SSID;
+# else
+const char *ssid = "LaserTurret";
+# endif
+# ifdef AP_PASS
+const char *password = AP_PASS;
+# else
+const char *password = "1234567890";
+# endif
+#endif
+
+std::function<void(const esp_now_recv_info_t *recv_info, const uint8_t *incomingData, int len)> espnow_onDataRecvCallback = NULL;
+
+const uint8_t ff_ff_ff_ff_ff_ff[6] = {0xff, 0xff, 0xff, 0xff, 0xff, 0xff}; // MAC broadcast address
+const uint8_t _espnow_fingerprint[2] = {0x2f, 0xab}; // Random fingerprint, i messaggi che non iniziano con questa sequenza vengono ignorati.
+void _espnow_callbackTrampoline(const esp_now_recv_info_t *recv_info, const uint8_t *incomingData, int len) { // permette di usare una lambda e std::function come callback, invece che solo funzioni C.
+    // è una funzione C che richiama la std::function callback. (se è registrata)
+    if(!espnow_onDataRecvCallback) return; // nessuna callback registrata
+    if(len < sizeof(_espnow_fingerprint)+1) return; // minimo 2 bit fingerprint + 1 di corpo (ancora da definire)
+    if(memcmp(recv_info->des_addr, ff_ff_ff_ff_ff_ff, 6) == 0) return; // pacchetto broadcast, ignorato
+    if(memcmp(incomingData, _espnow_fingerprint, sizeof(_espnow_fingerprint))) return; // il check 2 righe prima verifica che incomingData è almeno sizeof(_espnow_fingerprint).
+
+    espnow_onDataRecvCallback(recv_info, incomingData, len); // se il messaggio è indirizzato alla board(non broadcast) e usa la giusta fingerprint, chiama il callback.
+}
+
+void setupWireless() {
+  bool lb = false;  //variabile per il blinking del led
+    
+    
+  WiFi.mode(WIFI_MODE_APSTA); 
+  //////// Modalità AP /////////////////////
+#if defined(AP_ENABLED) && (AP_ENABLED == 1)
+  WiFi.softAP(ssid, password);
+  Serial.println("[AP] Created new Wifi with SSID: '" + String(ssid) + "' and password: '" + String(password) + "'");
+  Serial.print("[AP] Server IP address: ");
+  Serial.println(WiFi.softAPIP());
+#endif
+
+  //////// Modalità client WiFi /////////////////////
+#if defined(STA_ENABLED) && (STA_ENABLED == 1)
+  WiFi.begin(STA_SSID, STA_PASS);
+  Serial.print("[STA] Connecting to WiFi: ");
+  Serial.println(STA_SSID);
+  // Try to connect for up to 20 seconds, then give up
+  unsigned long staStart = millis();
+  while (WiFi.status() != WL_CONNECTED && millis() - staStart < 20000) {
+    delay(500);
+    Serial.print(".");
+    lb = !lb;
+# ifdef RGB_BUILTIN
+    setNEOColor(lb ? 255 : 0, lb ? 136 : 0, lb ? 68 : 0);  // orange/off blink
+# else
+    digitalWrite(LED_BUILTIN, lb ? HIGH : LOW);  // LED off/on
+# endif
+  }
+  if (WiFi.status() != WL_CONNECTED) {
+    Serial.println("\n[STA] WiFi connection timed out. Aborting...");
+  } else {
+    Serial.println("\n[STA] WiFi connected. IP: " + WiFi.localIP().toString());
+  }
+#endif
+
+
+    //////// ESPNOW INIT /////////////////////
+#if defined(ESPNOW_ENABLED) && (ESPNOW_ENABLED == 1)
+    // Initialize ESP-NOW.
+    if (esp_now_init() != ESP_OK) {
+        Serial.println("[ESP-NOW] Errore di inizializzazione");
+        //while (1);
+    }else{
+        // Register the receive callback function.
+        esp_now_register_recv_cb(_espnow_callbackTrampoline);
+        Serial.println("[ESP-NOW] Inizializzato correttamente");
+    }
+
+#endif
+}
+
+void ESPNOW_onDataReceived(std::function<void(const esp_now_recv_info_t *recv_info, const uint8_t *incomingData, int len)> callable) {
+    espnow_onDataRecvCallback = callable;
+}

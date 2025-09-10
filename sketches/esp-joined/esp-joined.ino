@@ -9,7 +9,6 @@
 
 #include <Wire.h>
 #include <Adafruit_MLX90640.h>
-#include <WiFi.h>
 #include <ESPAsyncWebServer.h>
 #include <ElegantOTA.h>
 
@@ -24,6 +23,7 @@
 #include "environment.h"
 #include "webpage.h"
 #include "aiming.h"
+#include "wlsetup.h"
 #ifdef ESPS3
 #include "neopixel.h"
 #endif
@@ -34,16 +34,6 @@ float blurred[IMG_W * IMG_H];
 #define FIXED_TRESHOLD_OFFSET 5  // gradi sopra il treshold per considerare un pixel come potenziale target
 
 
-#ifdef AP_SSID
-const char *ssid = AP_SSID;
-#else
-const char *ssid = "LaserTurret";
-#endif
-#ifdef AP_PASS
-const char *password = AP_PASS;
-#else
-const char *password = "1234567890";
-#endif
 
 AsyncWebServer server(80);  //exactly like the normal <WebServer.h> but doesn't need server.handleClient();
 bool autoaim = true;
@@ -143,40 +133,13 @@ void setup() {
   Serial1.begin(9600, SERIAL_8N1, RXD2, TXD2);  //This is needed but cannot respond (only tx is really connected)
   //no delay needed since wifi needs time
 
-
-  WiFi.mode(WIFI_AP_STA);
-  //*  //Modalità AP
-  WiFi.softAP(ssid, password);
-  Serial.println("[AP] Created new Wifi with SSID: '" + String(ssid) + "' and password: '" + String(password) + "'");
-  IPAddress ip = WiFi.softAPIP();
-  Serial.print("[AP] Server IP address: ");
-  Serial.println(ip);
-  //*/
-  //Modalità client WiFi
-
-#if defined(STA_ENABLED) && (STA_ENABLED == 1)
-  WiFi.begin(STA_SSID, STA_PASS);
-  Serial.print("Connecting to WiFi: ");
-  Serial.println(STA_SSID);
-  // Try to connect for up to 20 seconds, then give up
-  unsigned long staStart = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - staStart < 20000) {
-    delay(500);
-    Serial.print(".");
-    o = !o;
-#ifdef RGB_BUILTIN
-    setNEOColor(o ? 255 : 0, o ? 136 : 0, o ? 68 : 0);  // orange/off blink
-#else
-    digitalWrite(LED_BUILTIN, o ? HIGH : LOW);  // LED off/on
-#endif
-  }
-  if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("\n[STA] WiFi connection timed out. Aborting...");
-  } else {
-    Serial.println("\n[STA] WiFi connected. IP: " + WiFi.localIP().toString());
-  }
-
-#endif
+///WL SETUP
+  ESPNOW_onDataReceived([](const esp_now_recv_info_t *recv_info, const uint8_t *incomingData, int len) {
+      Serial.println("[ESP-NOW] Data received");
+      // TODO
+  });
+  setupWireless();
+///END WL SETUP
   //*/
 
 
@@ -285,10 +248,8 @@ void setup() {
     [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {  // onBody handler, when body is complete
       
       // Convert binary data to a String.
-      String body = "";
-      for (size_t i = 0; i < len; i++) {
-        body += (char)data[i];
-      }
+      String body((char*)data, len);
+      
       body.trim();
       if (body.equalsIgnoreCase("ON")) {
         autoaim = true;
