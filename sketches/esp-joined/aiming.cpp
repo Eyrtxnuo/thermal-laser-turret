@@ -87,8 +87,11 @@ void applyBlur(float* frame, float* blurred) {
 
 }
 
+
 float median(float* frame) {
-  return kthSmallest(frame, 0, (IMG_W * IMG_H) -1, (IMG_W * IMG_H) / 2);
+  static float w_mediana[IMG_W * IMG_H];  // spazio memoria di lavoro per la mediana, (non usare la mediana in più thread, o cambiare e usare malloc/free)
+  memcpy(w_mediana, frame, sizeof(float) * IMG_W * IMG_H); //copia in area di lavoro, il calcolo fa un riordinamento parziale.
+  return kthSmallest(w_mediana, 0, (IMG_W * IMG_H) -1, ((IMG_W * IMG_H) / 2) + 1); // calcola la mediana (k-esimo elemento più piccolo, k = metà lunghezza array)
 }
 
 

@@ -32,8 +32,6 @@ Adafruit_MLX90640 mlx;
 float frame[IMG_W * IMG_H];
 float blurred[IMG_W * IMG_H];
 
-short cnvrtImg[IMG_W * IMG_H];
-byte mapImg[IMG_W * IMG_H+ 2]; //first 2 bytes are reserved to send the current treshold
 
 #ifdef AP_SSID
 const char *ssid = AP_SSID;
@@ -202,12 +200,16 @@ void setup() {
     request->send(200, "application/octet-stream", (const uint8_t*)frame, sizeof(frame));
   });
   server.on("/dimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // send fixed point precision (7 bits fractional) as binary buffer.  the numbers are shorts (Int16) with a scale factor of 128 and offset -19457
+    static short cnvrtImg[IMG_W * IMG_H]; // static to not fill the stack
+
     for (int i = 0; i < IMG_W * IMG_H; i++) {
       cnvrtImg[i] = (short)((frame[i] * 128) - 19457);  //save a fixed point. 7 bit representing fractional,offset - 19457 to make the range -104 to 408 (-103.992188 to 408.00000)
     }
     request->send(200, "application/octet-stream", (const uint8_t*)cnvrtImg, sizeof(cnvrtImg));
   });
   server.on("/mimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // send mapping of pixel status. 0 = background, 1 = foreground, 2 = targeted, 3 = target ma background
+    static byte mapImg[IMG_W * IMG_H+ 2]; //first 2 bytes are reserved to send the current treshold
+
     for (int i = 0; i < IMG_W * IMG_H; i++) {
       mapImg[i+2] = (frame[i]>background_treshold)?1:0; 
     }
