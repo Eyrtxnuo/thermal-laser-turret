@@ -31,6 +31,7 @@
 Adafruit_MLX90640 mlx;
 float frame[IMG_W * IMG_H];
 float blurred[IMG_W * IMG_H];
+#define FIXED_TRESHOLD_OFFSET 5  // gradi sopra il treshold per considerare un pixel come potenziale target
 
 
 #ifdef AP_SSID
@@ -47,7 +48,7 @@ const char *password = "1234567890";
 AsyncWebServer server(80);  //exactly like the normal <WebServer.h> but doesn't need server.handleClient();
 bool autoaim = true;
 
-float background_treshold; //initialized to median of first image.
+float background_treshold; //initialized to the calculated treshold of first image.
 
 
 char applyChecksum(char msg) {
@@ -211,10 +212,10 @@ void setup() {
     static byte mapImg[IMG_W * IMG_H+ 2]; //first 2 bytes are reserved to send the current treshold
 
     for (int i = 0; i < IMG_W * IMG_H; i++) {
-      mapImg[i+2] = (frame[i]>background_treshold)?1:0; 
+      mapImg[i+2] = (frame[i]>background_treshold+FIXED_TRESHOLD_OFFSET)?1:0; 
     }
     tempP max = getMaxPoint(frame);//target
-    if(max.temp>background_treshold+2){
+    if(max.temp>background_treshold+FIXED_TRESHOLD_OFFSET){
       mapImg[max.y*IMG_W + max.x] = 2; //target
     }else{
       mapImg[max.y*IMG_W + max.x] = 3; //target background
@@ -345,7 +346,7 @@ void setup() {
       setNEOColor(255, 255, 0);  //LED yellow on, warning.
     #endif
   } else{
-    background_treshold = median(frame);
+    background_treshold = frameTreshold(frame);
     #ifdef RGB_BUILTIN
       setNEOColor(0, 255, 0);  //LED green on all ok.
     #endif
@@ -370,10 +371,10 @@ void loop() {
 
     
   applyBlur(frame, blurred);
-  background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*median(frame));
+  background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*frameTreshold(frame));
   if(autoaim){
     auto point = getMaxPoint(frame);//target
-    if (point.temp > background_treshold+5) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
+    if (point.temp > background_treshold+FIXED_TRESHOLD_OFFSET) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
       auto ofs = calcOffsets(point);
       sendCmdAim(offsetToMsg(ofs));
     }
