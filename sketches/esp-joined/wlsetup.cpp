@@ -28,7 +28,7 @@ void _espnow_callbackTrampoline(const esp_now_recv_info_t *recv_info, const uint
     if(!espnow_onDataRecvCallback) return; // nessuna callback registrata
     if(len < sizeof(_espnow_fingerprint)+1) return; // minimo 2 bit fingerprint + 1 di corpo (ancora da definire)
     if(memcmp(recv_info->des_addr, ff_ff_ff_ff_ff_ff, 6) == 0) return; // pacchetto broadcast, ignorato
-    if(memcmp(incomingData, _espnow_fingerprint, sizeof(_espnow_fingerprint))) return; // il check 2 righe prima verifica che incomingData è almeno sizeof(_espnow_fingerprint).
+    if(memcmp(incomingData, _espnow_fingerprint, sizeof(_espnow_fingerprint)) != 0) return; // il check 2 righe prima verifica che incomingData è almeno sizeof(_espnow_fingerprint).
 
     espnow_onDataRecvCallback(recv_info, incomingData, len); // se il messaggio è indirizzato alla board(non broadcast) e usa la giusta fingerprint, chiama il callback.
 }
