@@ -189,6 +189,9 @@ const char *html PROGMEM = R"rawliteral(
 
 
 		//My code
+		let ws = new WebSocket(`ws://${location.host}/ws`); // WebSocket
+
+
 		let canvasPage = 1; // thermalheatmap = 1, pixel class map = 2
 
 		let lastVals = Array(32 * 24).fill(0);
@@ -231,195 +234,182 @@ const char *html PROGMEM = R"rawliteral(
 
 		let lastFrameTs = performance.now();
 
-		async function updateFrame() {
-			const frameStart = performance.now();
-			try {
-				switch (canvasPage) {
-					case 1:
-						const resp = await fetch('/dimage', { cache: 'no-store' });
-						if (!resp.ok) throw new Error('Failed to fetch thermal image');
-						const rsp = await resp.arrayBuffer();
-
-						const int16Array = new Int16Array(rsp);
-						const vals = [];
-						for (let i = 0; i < int16Array.length; i++) {
-							vals[i] = (int16Array[i] + 19457) / 128.0; // da short storto a float (offset 19457 e 7 bit decimali)
-						}
-
-						//let vals = rsp.trim().split(/\s+/).map(Number).filter(v => !Number.isNaN(v));
-
-						if (vals.length === 0) throw new Error('No data');
-						let max = -Infinity, min = Infinity, maxIndex = 0;
-						for (let i = 0; i < vals.length; i++) { const v = vals[i]; if (v > max) { max = v; maxIndex = i; } if (v < min) min = v; }
-						const span = max - min || 1;
-						lastVals = vals;
-
-						// Draw image
-						const imageData = ctx.createImageData(canvas.width, canvas.height);
-						const data = imageData.data;
-						for (let i = 0; i < vals.length && i < canvas.width * canvas.height; i++) {
-							const norm = (vals[i] - min) / span; // 0..1
-							const [r, g, b] = thermalColor(norm);
-							const di = i * 4;
-							data[di] = r;
-							data[di + 1] = g;
-							data[di + 2] = b;
-							data[di + 3] = 255;
-						}
-						ctx.putImageData(imageData, 0, 0);
-
-						rangeText.textContent = `Range: ${min.toFixed(1)} - ${max.toFixed(1)}`;
-						if (lastX > 0 && lastX < canvas.width && lastY > 0 && lastY < canvas.height) {
-							tempLabel.textContent = `Temp: ${lastVals[lastY * 32 + lastX].toFixed(1)}°C`;
-						}
-						break;
-					case 2:
-						const resp2 = await fetch('/mimage', { cache: 'no-store' });
-						if (!resp2.ok) throw new Error('Failed to fetch classification data');
-						const rsp2 = await resp2.arrayBuffer();
-
-						// First two bytes are the threshold
-						let threshold = ((new Int16Array(rsp2, 0, 1))[0] + 19457) / 128.0; // da short storto a float
-						rangeText.textContent = `Threshold: ${threshold.toFixed(1)}°C`;
-						const byteArray = new Int8Array(rsp2, 2); // skip threshold bytes
-						const imageData2 = ctx.createImageData(canvas.width, canvas.height);
-						const data2 = imageData2.data;
-						for (let i = 0; i < byteArray.length && i < canvas.width * canvas.height; i++) {
-							const di = i * 4;
-							switch (byteArray[i]) {
-								case 0: // background
-									data2[di] = 0;
-									data2[di + 1] = 0;
-									data2[di + 2] = 0;
-									break;
-								case 1: // hot object
-									data2[di] = 255;
-									data2[di + 1] = 255;
-									data2[di + 2] = 255;
-									break;
-								case 2: // target
-									data2[di] = 255;
-									data2[di + 1] = 0;
-									data2[di + 2] = 0;
-									break;
-								case 3: // target 
-									data2[di] = 0;
-									data2[di + 1] = 255;
-									data2[di + 2] = 255;
-									break;
-								default: // unknown
-									data2[di] = 128;
-									data2[di + 1] = 128;
-									data2[di + 2] = 128;
-							}
-							data2[di + 3] = 255; // always full opacity
-						}
-						ctx.putImageData(imageData2, 0, 0);
-						break;
-				}
-				// Status updates
-				const now = performance.now();
-				const fps = 1000 / (now - lastFrameTs);
-				lastFrameTs = now;
-				statusText.textContent = 'Status: OK';
-				fpsText.textContent = `FPS: ${fps.toFixed(1)}`;
-
-				
-			} catch (e) {
-				statusText.textContent = 'Status: ERR';
-				console.error(e);
-			} finally {
-				// Aim ~5 FPS; adjust here if needed
-				const elapsed = performance.now() - frameStart;
-				const targetMs = 200; // 5 FPS
-				const delay = Math.max(0, targetMs - elapsed);
-				setTimeout(updateFrame, delay);  // timeout ricreato ogni volta per tenere in conto il tempo passato, tiene i 5FPS, ma se ci mette di più di 200ms, non manda più richieste in contemporanea.
+		ws.onmessage = (event) => {
+			let data = event.data;
+			if (!(data instanceof Blob)) {
+				console.error('Received non-binary message');
+				return; // ignore non-binary messages
 			}
+			if(data.size < 3){
+				console.error('Received too small binary message');
+				return; // ignore too small messages
+			}
+			let int8Array = new Uint8Array(data, 0, 2);
+			if(int8Array[0] !== 0x7f){
+				console.error('Received message with invalid header');
+				return; // ignore invalid header
+			}
+			let msgType = int8Array[1];
+			switch(msgType){
+				case 1:
+					updateFrame(new Int16Array(data, 3), new Int16Array(data, 2, 1)[0]); // skip header bytes + type short
+					break;
+				case 2:
+					updateTelemetry(new TextDecoder().decode(data.slice(2))); // skip header bytes
+					break;
+			}
+		};
+
+		function updateFrame(frameBuffer, frameType) {
+			switch (frameType) {
+				case 1: // thermal image
+					const vals = [];
+					for (let i = 0; i < frameBuffer.length; i++) {
+						vals[i] = (frameBuffer[i] + 19457) / 128.0; // da short storto a float (offset 19457 e 7 bit decimali)
+					}
+					if (vals.length === 0) throw new Error('No data');
+					let max = -Infinity, min = Infinity, maxIndex = 0;
+					for (let i = 0; i < vals.length; i++) { const v = vals[i]; if (v > max) { max = v; maxIndex = i; } if (v < min) min = v; }
+					const span = max - min || 1;
+					lastVals = vals;
+					// Draw image
+					const imageData = ctx.createImageData(canvas.width, canvas.height);
+					const data = imageData.data;
+					for (let i = 0; i < vals.length && i < canvas.width * canvas.height; i++) {
+						const norm = (vals[i] - min) / span; // 0..1
+						const [r, g, b] = thermalColor(norm);
+						const di = i * 4;
+						data[di] = r;
+						data[di + 1] = g;
+						data[di + 2] = b;
+						data[di + 3] = 255;
+					}
+					ctx.putImageData(imageData, 0, 0);
+					rangeText.textContent = `Range: ${min.toFixed(1)} - ${max.toFixed(1)}`;
+					if (lastX > 0 && lastX < canvas.width && lastY > 0 && lastY < canvas.height) {
+						tempLabel.textContent = `Temp: ${lastVals[lastY * 32 + lastX].toFixed(1)}°C`;
+					}
+					break;
+				case 2: // pixel classification map
+					// First two bytes are the threshold
+					let threshold = ((new Int16Array(frameBuffer, 0, 1))[0] + 19457) / 128.0; // da short storto a float
+					rangeText.textContent = `Threshold: ${threshold.toFixed(1)}°C`;
+					const byteArray = new Int8Array(frameBuffer, 2); // skip threshold bytes
+					const imageData2 = ctx.createImageData(canvas.width, canvas.height);
+					const data2 = imageData2.data;
+					for (let i = 0; i < byteArray.length && i < canvas.width * canvas.height; i++) {
+						const di = i * 4;
+						switch (byteArray[i]) {
+							case 0: // background
+								data2[di] = 0;
+								data2[di + 1] = 0;
+								data2[di + 2] = 0;
+								break;
+							case 1: // hot object
+								data2[di] = 255;
+								data2[di + 1] = 255;
+								data2[di + 2] = 255;
+								break;
+							case 2: // target
+								data2[di] = 255;
+								data2[di + 1] = 0;
+								data2[di + 2] = 0;
+								break;
+							case 3: // target 
+								data2[di] = 0;
+								data2[di + 1] = 255;
+								data2[di + 2] = 255;
+								break;
+							default: // unknown
+								data2[di] = 128;
+								data2[di + 1] = 128;
+								data2[di + 2] = 128;
+						}
+						data2[di + 3] = 255; // always full opacity
+					}
+					ctx.putImageData(imageData2, 0, 0);
+					break;
+			}
+			// Status updates
+			const now = performance.now();
+			const fps = 1000 / (now - lastFrameTs);
+			lastFrameTs = now;
+			statusText.textContent = 'Status: OK';
+			fpsText.textContent = `FPS: ${fps.toFixed(1)}`;
 		}
-		updateFrame();
 
 
 		//let telInt = setInterval(updateTelemetry, 2000);
 		// Telemetry (core temp & WiFi dBm)
-		async function updateTelemetry() {
-			try {
-				const rsp = await (await fetch('/telemetry', { cache: 'no-store' })).text();
-				let vals = rsp.trim().split(/;/);
-				if (vals.length === 0) throw new Error('No data');
-				let coreTemp = vals[0], wifiDb = vals[1], aimState = vals[2];
-				coreTempText.textContent = `Core: ${coreTemp}°C`;
-				wifiText.textContent = `WiFi: ${wifiDb}`;
+		async function updateTelemetry(telemetryStr) {
+			let vals = telemetryStr.trim().split(/;/);
+			if (vals.length === 0) throw new Error('No data');
+			let coreTemp = vals[0], wifiDb = vals[1], aimState = vals[2];
+			coreTempText.textContent = `Core: ${coreTemp}°C`;
+			wifiText.textContent = `WiFi: ${wifiDb}`;
 
-				const sw = swAim;
-				if (aimState.trim() === "ON") {
-					sw.disabled = false;
-					sw.classList.remove("switch-undefined");
-					sw.checked = true;
-				} else if (aimState.trim() === "OFF") {
-					sw.disabled = false;
-					sw.classList.remove("switch-undefined");
-					sw.checked = false;
-				} else {
-					sw.classList.add("switch-undefined");
-					sw.disabled = false;
-				}
-
-				// Heap
-				const heapFree = parseInt(vals[3]);
-				const heapTotal = 327680; // valore fisso
-				const heapUsed = heapTotal - heapFree;
-				const heapPerc = Math.round((heapUsed / heapTotal) * 100);
-				const heapText = document.getElementById('heapText');
-				heapText.querySelector('.heap-perc').textContent = `${heapPerc}%`;
-				heapText.setAttribute('data-bs-title', `${heapUsed} / ${heapTotal} KB`);
-				heapText.querySelector('.progress-bar').style.width = `${heapPerc}%`;
-				if (heapPerc < 75) {
-					heapText.querySelector('.progress-bar').classList.add('text-bg-primary');
-					heapText.querySelector('.progress-bar').classList.remove('text-bg-warning', 'text-bg-danger');
-				} else if (heapPerc < 85) {
-					heapText.querySelector('.progress-bar').classList.add('text-bg-warning');
-					heapText.querySelector('.progress-bar').classList.remove('text-bg-primary', 'text-bg-danger');
-				} else {
-					heapText.querySelector('.progress-bar').classList.add('text-bg-danger');
-					heapText.querySelector('.progress-bar').classList.remove('text-bg-primary', 'text-bg-warning');
-				}
-				
-				// Reset reason
-				const resetReason = vals[4] || "-1";
-				let resetCode = reasonValToCode(parseInt(resetReason));
-				let resetVerbose = reasonValToText(parseInt(resetReason));
-				const resetText = document.querySelector('#resetText');
-				const resetTextEl = resetText.querySelector('.reset-status');
-				resetTextEl.textContent = `${resetCode}`;
-				resetText.setAttribute('data-bs-title', resetVerbose);
-				const resetTooltipInstance = bootstrap.Tooltip.getInstance(resetText);
-				if (resetTooltipInstance) {
-					resetTooltipInstance.setContent({ '.tooltip-inner': resetVerbose });
-				}
-				if (safeResetReason(parseInt(resetReason))) {
-					resetText.classList.remove('text-bg-danger');
-					resetText.classList.add('text-bg-info');
-				} else {
-					resetText.classList.remove('text-bg-info');
-					resetText.classList.add('text-bg-danger');
-				}
-				// Contiguous Heap available (la barra maxContiguousBar mostra la memoria libera, ma non continua al blocco più grande disponibile)
-				const maxBlock = parseInt(vals[5]);
-				const blockPerc = Math.max(heapPerc, 100 - Math.round((maxBlock / heapTotal) * 100));
-				document.getElementById('maxContiguousBar').style.width = `${blockPerc-heapPerc}%`;
-				const tooltipInstance = bootstrap.Tooltip.getInstance(heapText);
-				if (tooltipInstance) {
-					tooltipInstance.setContent({ '.tooltip-inner': `${heapUsed} / ${heapTotal} B Max block: ${maxBlock} B` });
-				}	//	il carattere NO-BREAK SPACE obbliga il tooltip a mandare a capo quando voglio io.
-				
-			} catch (e) {
-				console.error(e);
-				//clearInterval(telInt);
-			} finally {
-				setTimeout(updateTelemetry, 2000);
+			const sw = swAim;
+			if (aimState.trim() === "ON") {
+				sw.disabled = false;
+				sw.classList.remove("switch-undefined");
+				sw.checked = true;
+			} else if (aimState.trim() === "OFF") {
+				sw.disabled = false;
+				sw.classList.remove("switch-undefined");
+				sw.checked = false;
+			} else {
+				sw.classList.add("switch-undefined");
+				sw.disabled = false;
 			}
+
+			// Heap
+			const heapFree = parseInt(vals[3]);
+			const heapTotal = 327680; // valore fisso
+			const heapUsed = heapTotal - heapFree;
+			const heapPerc = Math.round((heapUsed / heapTotal) * 100);
+			const heapText = document.getElementById('heapText');
+			heapText.querySelector('.heap-perc').textContent = `${heapPerc}%`;
+			heapText.setAttribute('data-bs-title', `${heapUsed} / ${heapTotal} KB`);
+			heapText.querySelector('.progress-bar').style.width = `${heapPerc}%`;
+			if (heapPerc < 75) {
+				heapText.querySelector('.progress-bar').classList.add('text-bg-primary');
+				heapText.querySelector('.progress-bar').classList.remove('text-bg-warning', 'text-bg-danger');
+			} else if (heapPerc < 85) {
+				heapText.querySelector('.progress-bar').classList.add('text-bg-warning');
+				heapText.querySelector('.progress-bar').classList.remove('text-bg-primary', 'text-bg-danger');
+			} else {
+				heapText.querySelector('.progress-bar').classList.add('text-bg-danger');
+				heapText.querySelector('.progress-bar').classList.remove('text-bg-primary', 'text-bg-warning');
+			}
+			
+			// Reset reason
+			const resetReason = vals[4] || "-1";
+			let resetCode = reasonValToCode(parseInt(resetReason));
+			let resetVerbose = reasonValToText(parseInt(resetReason));
+			const resetText = document.querySelector('#resetText');
+			const resetTextEl = resetText.querySelector('.reset-status');
+			resetTextEl.textContent = `${resetCode}`;
+			resetText.setAttribute('data-bs-title', resetVerbose);
+			const resetTooltipInstance = bootstrap.Tooltip.getInstance(resetText);
+			if (resetTooltipInstance) {
+				resetTooltipInstance.setContent({ '.tooltip-inner': resetVerbose });
+			}
+			if (safeResetReason(parseInt(resetReason))) {
+				resetText.classList.remove('text-bg-danger');
+				resetText.classList.add('text-bg-info');
+			} else {
+				resetText.classList.remove('text-bg-info');
+				resetText.classList.add('text-bg-danger');
+			}
+			// Contiguous Heap available (la barra maxContiguousBar mostra la memoria libera, ma non continua al blocco più grande disponibile)
+			const maxBlock = parseInt(vals[5]);
+			const blockPerc = Math.max(heapPerc, 100 - Math.round((maxBlock / heapTotal) * 100));
+			document.getElementById('maxContiguousBar').style.width = `${blockPerc-heapPerc}%`;
+			const tooltipInstance = bootstrap.Tooltip.getInstance(heapText);
+			if (tooltipInstance) {
+				tooltipInstance.setContent({ '.tooltip-inner': `${heapUsed} / ${heapTotal} B Max block: ${maxBlock} B` });
+			}	//	il carattere NO-BREAK SPACE obbliga il tooltip a mandare a capo quando voglio io.
 		}
-		updateTelemetry();
 
 		function thermalColor(value) {
 			value = Math.max(0, Math.min(1, value));

@@ -394,11 +394,12 @@ void loop() {
     Serial.println("WARNING: Not a lot of contiguous free heap, skipping ws broadcast");
   }else{
     if(ws.count() > 0){ // solo se c'è almeno un client connesso
-      static short cnvrtImg[IMG_W * IMG_H + (sizeof(wsFrameHeader) + sizeof(short) - 1) / sizeof(short)]; // immagine convertita + header (allineato a short) 
-      calcFixedFrame(frame, cnvrtImg+1); // convert the frame to fixed point format
-    
-      //esempio
+      static short cnvrtImg[IMG_W * IMG_H + (sizeof(wsFrameHeader) + sizeof(short) - 1) / sizeof(short) + 1]; // immagine convertita + header (allineato a short) + frame type (short)
+      calcFixedFrame(frame, cnvrtImg + (sizeof(wsFrameHeader) + sizeof(short) - 1) / sizeof(short) + 1); // convert the frame to fixed point format
+
+      //esempio(solo frame termico):
       memcpy(cnvrtImg, wsFrameHeader, sizeof(wsFrameHeader)); // copia l'header all'inizio del buffer
+      cnvrtImg[(sizeof(wsFrameHeader) + sizeof(short) - 1) / sizeof(short)] = (short)1; // copia il tipo di messaggio subito dopo l'header, allineato a short: 1 = frame termico, 2 = mappa pixel
       ws.binaryAll((uint8_t*)cnvrtImg, sizeof(cnvrtImg));  //broadcast the frame to all connected clients
     }
   }
