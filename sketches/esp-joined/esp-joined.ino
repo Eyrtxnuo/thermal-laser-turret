@@ -38,6 +38,13 @@ float blurred[IMG_W * IMG_H];
 AsyncWebServer server(80);  //exactly like the normal <WebServer.h> but doesn't need server.handleClient();
 static AsyncWebSocketMessageHandler wsHandler;
 static AsyncWebSocket ws("/ws", wsHandler.eventHandler()); // registrazione socket a ws://[esp ip]/ws
+const uint8_t wsMsgHeader[] = {0x7f};  // esempio di header
+const uint8_t wsMsgTypeFrame = 0x01; // esempio di tipo messaggio
+const uint8_t wsMsgTypeTelemetry = 0x02; // esempio di tipo messaggio
+
+static uint8_t wsFrameHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeFrame)]; //calcola all'avvio gli header per i tipi di messaggio
+static uint8_t wsTelemetryHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeTelemetry)];
+
 
 bool autoaim = true;
 
@@ -63,6 +70,10 @@ char applyChecksum(char msg) {
 
 void sendCmdAim(char msg) {
   Serial1.print(applyChecksum(msg));
+}
+
+String telemetryString(){
+  return String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";" + (autoaim ? "ON" : "OFF") + ";" + String(esp_get_free_heap_size()) + ";" + String(esp_reset_reason()) + ";" + String(heap_caps_get_largest_free_block(0)) + ";";
 }
 
 void btnHandler(int x, int y) { // handler dei bottoni web, x e y da 0 a 6, non -3 a 3 (0 = -3, 3 = 0, 6 = +3)
@@ -124,13 +135,29 @@ void fireTask(void *param) {
 void elegantOTALoop(void *param) {
   while (true) {
     ElegantOTA.loop();
-    vTaskDelay(1000 / portTICK_PERIOD_MS);  //8ms for 25 steps
+    vTaskDelay(1000 / portTICK_PERIOD_MS); //~1s
+  }
+}
+
+void websocketTelemetryDistribution(void *param) {
+  static char telemetryBuf[256]; //buffer statico per non allocare ogni volta
+  while (true) {// sempre attivo
+    if(ws.count() > 0){ 
+      String tel = telemetryString();
+      if (tel.length() + sizeof(wsTelemetryHeader) < sizeof(telemetryBuf)) {
+        memcpy(telemetryBuf, wsTelemetryHeader, sizeof(wsTelemetryHeader));
+        memcpy(telemetryBuf + sizeof(wsTelemetryHeader), tel.c_str(), tel.length());
+        ws.binaryAll(telemetryBuf, sizeof(wsTelemetryHeader) + tel.length());  // broadcast the telemetry to all connected clients
+      } else {
+        Serial.println("Telemetry buffer overflow"); 
+      }
+    }
+    vTaskDelay(500 / portTICK_PERIOD_MS);  //~500ms
   }
 }
 
 
 void setup() {
-  //memset(cnvrtImg, 0, sizeof(cnvrtImg)); //test to remove artifacts in cnvrtImg
 
   pinMode(LASER_PIN, OUTPUT);
   ledcAttach(BUZZER_PIN, 2000, 8);  // Set up the PWM pin
@@ -229,7 +256,7 @@ void setup() {
     request->send(200, "text/plain", "OK");
   });
   server.on("/telemetry", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";" + (autoaim ? "ON" : "OFF") + ";" + String(esp_get_free_heap_size()) + ";" + String(esp_reset_reason()) + ";" + String(heap_caps_get_largest_free_block(0)) + ";");
+    request->send(200, "text/plain", telemetryString());
   });
   server.on("/aim", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/plain", autoaim ? "ON" : "OFF");
@@ -267,7 +294,13 @@ void setup() {
       - ¿ scambio tipo immagine (dimage, mimage) ?
      */
   }); 
-
+  
+//// Precalcolo gli header per i tipi di messaggio del websocket   ////
+memcpy(wsTelemetryHeader, wsMsgHeader, sizeof(wsMsgHeader));
+memcpy(wsTelemetryHeader + sizeof(wsMsgHeader), &wsMsgTypeTelemetry, sizeof(wsMsgTypeTelemetry));
+memcpy(wsFrameHeader, wsMsgHeader, sizeof(wsMsgHeader));
+memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFrame));
+///////////////////////////////////////////////////////////////////////
   
   server.addHandler(&ws);     // Register WebSocket handler
   ElegantOTA.begin(&server);  // Start ElegantOTA, registers routes on server
@@ -279,7 +312,14 @@ void setup() {
     "OTAloop",       // nome
     4096,            // stack size
     NULL,
-    1,  // priorità (0 = idle, 1 = bassa, 2+ = alta)
+    0,  // priorità (0 = idle, 1 = bassa, 2+ = alta)
+    NULL);
+    xTaskCreate(
+    websocketTelemetryDistribution,  // funzione
+    "WebSocketTelemetry",       // nome
+    4096,            // stack size (calcolare meglio se serve più o meno)
+    NULL,
+    0,  // priorità (0 = idle, 1 = bassa, 2+ = alta)
     NULL);
 #ifdef RGB_BUILTIN
   setNEOColor(221, 0, 255);  // turn the LED violet on web server on
@@ -354,12 +394,11 @@ void loop() {
     Serial.println("WARNING: Not a lot of contiguous free heap, skipping ws broadcast");
   }else{
     if(ws.count() > 0){ // solo se c'è almeno un client connesso
-      uint8_t header[2] = {0x7f, 0x01};  // esempio di header
-      static short cnvrtImg[IMG_W * IMG_H + (sizeof(header) + sizeof(short) - 1) / sizeof(short)]; // immagine convertita + header (allineato a short) 
+      static short cnvrtImg[IMG_W * IMG_H + (sizeof(wsFrameHeader) + sizeof(short) - 1) / sizeof(short)]; // immagine convertita + header (allineato a short) 
       calcFixedFrame(frame, cnvrtImg+1); // convert the frame to fixed point format
     
       //esempio
-      memcpy(cnvrtImg, header, sizeof(header));
+      memcpy(cnvrtImg, wsFrameHeader, sizeof(wsFrameHeader)); // copia l'header all'inizio del buffer
       ws.binaryAll((uint8_t*)cnvrtImg, sizeof(cnvrtImg));  //broadcast the frame to all connected clients
     }
   }
