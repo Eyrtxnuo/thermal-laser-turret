@@ -88,6 +88,30 @@ void applyBlur(float* frame, float* blurred) {
 }
 
 
+void calcFixedFrame(float* frame, short* converted){ // calcola la conversione in fixed point 7 bit frazionali, offset -19457, e sovrascrive l'array converted, non tocca frame.
+  for (int i = 0; i < IMG_W * IMG_H; i++) {
+      converted[i] = (short)((frame[i] * 128) - 19457);  //save a fixed point. 7 bit representing fractional,offset - 19457 to make the range -104 to 408 (-103.992188 to 408.00000)
+  }
+}
+
+void calcMapFrame(float* frame, byte* map, float treshold){
+  
+    for (int i = 0; i < IMG_W * IMG_H; i++) {
+      mapImg[i+2] = (frame[i]>treshold)?1:0; // 0 = background, 1 = foreground
+    }
+    tempP max = getMaxPoint(frame);//target
+    if(max.temp>treshold){ // sovrascrivi il target nell'immagine mappata
+      mapImg[max.y*IMG_W + max.x] = 2; //target
+    }else{
+      mapImg[max.y*IMG_W + max.x] = 3; //target background
+    }
+    *((short*)&mapImg[0]) = (short)((treshold * 128) - 19457);  //salva il treshold nel formato numerico di /dimage, nelle posizioni 0 e 1 dell'array (trasforma il puntatore ad array di byte in puntatore a short per scrivere in cella 0 che nell'array di byte sono le celle 1 e 2)
+    
+}
+
+
+
+
 float frameTreshold(float* frame) {
   static float w_mediana[IMG_W * IMG_H];  // spazio memoria di lavoro per la mediana, (non usare la mediana in più thread, o cambiare e usare malloc/free)
   memcpy(w_mediana, frame, sizeof(float) * IMG_W * IMG_H); //copia in area di lavoro, il calcolo fa un riordinamento parziale.

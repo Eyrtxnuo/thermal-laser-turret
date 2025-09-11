@@ -44,7 +44,12 @@ const float kernel[KER_W][KER_H] = {
 inline int kerTot(const float kernel[KER_W][KER_H], int w, int h, int sx, int sy);
 void applyBlur(float* frame, float* blurred);
 
+void calcFixedFrame(float* frame, short* compressed); 
+void calcMapFrame(float* frame, byte* map, float treshold); 
+
+
 float frameTreshold(float* frame);
+
 
 /////// QuickSelect code //////////////////////
 void swap(float* a, float* b);

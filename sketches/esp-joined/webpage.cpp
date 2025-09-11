@@ -115,11 +115,14 @@ const char *html PROGMEM = R"rawliteral(
 		<span class="navbar-brand mb-0 h6">Self aiming laser turret</span>
 		<div class="d-flex gap-3 small">
 			<span id="heapText" class="badge text-bg-secondary status-badge" data-bs-toggle="tooltip"
-				data-bs-title="0 / 368000 B" data-bs-placement="bottom">
+				data-bs-title="0 / 368000 B" data-bs-placement="bottom" data-bs-animation="false">
 				Heap: <span class="heap-perc">--</span>
 
-				<div class="progress" style="display:inline-block; width:100px; height:7px;">
-					<div class="progress-bar" role="progressbar" style="width:0; height:100%;">
+				<div class="progress" style="display:inline-flex; width:100px; height:7px;">
+					<div id="heapProgressBar" class="progress-bar" role="progressbar" style="width:0; height:100%;">
+					</div>
+					
+					<div id="maxContiguousBar" class="progress-bar" role="progressbar" style="opacity: 30%;width:0; height:100%;">
 					</div>
 				</div>
 
@@ -233,7 +236,7 @@ const char *html PROGMEM = R"rawliteral(
 			try {
 				switch (canvasPage) {
 					case 1:
-						const resp = await fetch('/dimage', { cache: 'no-store' });
+						const resp = await fetch('/dimage(5)', { cache: 'no-store' });
 						if (!resp.ok) throw new Error('Failed to fetch thermal image');
 						const rsp = await resp.arrayBuffer();
 
@@ -380,12 +383,8 @@ const char *html PROGMEM = R"rawliteral(
 					heapText.querySelector('.progress-bar').classList.add('text-bg-danger');
 					heapText.querySelector('.progress-bar').classList.remove('text-bg-primary', 'text-bg-warning');
 				}
-				const tooltipInstance = bootstrap.Tooltip.getInstance(heapText);
-				if (tooltipInstance) {
-					tooltipInstance.setContent({ '.tooltip-inner': `${heapUsed} / ${heapTotal} KB` });
-				}
+				
 				// Reset reason
-
 				const resetReason = vals[4] || "-1";
 				let resetCode = reasonValToCode(parseInt(resetReason));
 				let resetVerbose = reasonValToText(parseInt(resetReason));
@@ -404,6 +403,15 @@ const char *html PROGMEM = R"rawliteral(
 					resetText.classList.remove('text-bg-info');
 					resetText.classList.add('text-bg-danger');
 				}
+				// Contiguous Heap available (la barra maxContiguousBar mostra la memoria libera, ma non continua al blocco più grande disponibile)
+				const maxBlock = parseInt(vals[5]);
+				const blockPerc = Math.max(heapPerc, 100 - Math.round((maxBlock / heapTotal) * 100));
+				document.getElementById('maxContiguousBar').style.width = `${blockPerc-heapPerc}%`;
+				const tooltipInstance = bootstrap.Tooltip.getInstance(heapText);
+				if (tooltipInstance) {
+					tooltipInstance.setContent({ '.tooltip-inner': `${heapUsed} / ${heapTotal} B Max block: ${maxBlock} B` });
+				}	//	il carattere NO-BREAK SPACE obbliga il tooltip a mandare a capo quando voglio io.
+				
 			} catch (e) {
 				console.error(e);
 				//clearInterval(telInt);
@@ -498,14 +506,6 @@ const char *html PROGMEM = R"rawliteral(
 			canvasPage = 1 + (canvasPage)%2; // toggle 1-2
 			ctx.clearRect(0, 0, canvas.width, canvas.height); // clear canvas to have an instant feedback
 		});
-
-
-
-
-
-
-
-
 
 
 

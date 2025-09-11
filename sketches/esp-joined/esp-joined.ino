@@ -36,6 +36,9 @@ float blurred[IMG_W * IMG_H];
 
 
 AsyncWebServer server(80);  //exactly like the normal <WebServer.h> but doesn't need server.handleClient();
+static AsyncWebSocketMessageHandler wsHandler;
+static AsyncWebSocket ws("/ws", wsHandler.eventHandler()); // registrazione socket a ws://[esp ip]/ws
+
 bool autoaim = true;
 
 float background_treshold; //initialized to the calculated treshold of first image.
@@ -60,6 +63,33 @@ char applyChecksum(char msg) {
 
 void sendCmdAim(char msg) {
   Serial1.print(applyChecksum(msg));
+}
+
+void btnHandler(int x, int y) { // handler dei bottoni web, x e y da 0 a 6, non -3 a 3 (0 = -3, 3 = 0, 6 = +3)
+  if (x > 6) x = 6;
+  if (x < 0) x = 0;
+  if (x == 3) {
+    x = 0;
+  } else if (x < 3) {
+    x++;
+  }
+  if (y > 6) y = 6;
+  if (y < 0) y = 0;
+  if (y == 3) {
+    y = 0;
+  } else if (y < 3) {
+    y++;
+  }
+  /** create binary format :
+      0   0   y   y   y   x   x   x
+    x = 3 --> 000
+    x < 3 --> -1
+  */
+  char pkt = 00000000;
+  pkt += x;
+  pkt += (y << 3);
+
+  sendCmdAim(pkt);
 }
 
 #define STEPS 25
@@ -165,25 +195,12 @@ void setup() {
   });
   server.on("/dimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // send fixed point precision (7 bits fractional) as binary buffer.  the numbers are shorts (Int16) with a scale factor of 128 and offset -19457
     static short cnvrtImg[IMG_W * IMG_H]; // static to not fill the stack
-
-    for (int i = 0; i < IMG_W * IMG_H; i++) {
-      cnvrtImg[i] = (short)((frame[i] * 128) - 19457);  //save a fixed point. 7 bit representing fractional,offset - 19457 to make the range -104 to 408 (-103.992188 to 408.00000)
-    }
+    calcFixedFrame(frame, cnvrtImg); // convert the frame to fixed point format
     request->send(200, "application/octet-stream", (const uint8_t*)cnvrtImg, sizeof(cnvrtImg));
   });
   server.on("/mimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // send mapping of pixel status. 0 = background, 1 = foreground, 2 = targeted, 3 = target ma background
     static byte mapImg[IMG_W * IMG_H+ 2]; //first 2 bytes are reserved to send the current treshold
-
-    for (int i = 0; i < IMG_W * IMG_H; i++) {
-      mapImg[i+2] = (frame[i]>background_treshold+FIXED_TRESHOLD_OFFSET)?1:0; 
-    }
-    tempP max = getMaxPoint(frame);//target
-    if(max.temp>background_treshold+FIXED_TRESHOLD_OFFSET){
-      mapImg[max.y*IMG_W + max.x] = 2; //target
-    }else{
-      mapImg[max.y*IMG_W + max.x] = 3; //target background
-    }
-    *((short*)&mapImg[0]) = (short)((background_treshold * 128) - 19457);  //salva il treshold nel formato numerico di /dimage, nelle posizioni 0 e 1 dell'array (trasforma il puntatore ad array di byte in puntatore a short per scrivere in cella 0 che nell'array di byte sono le celle 1 e 2)
+    calcMapFrame(frame, mapImg, background_treshold+FIXED_TRESHOLD_OFFSET); // mappa stato pixel
     request->send(200, "application/octet-stream", (const uint8_t*)mapImg, sizeof(mapImg));
   });
 
@@ -192,31 +209,7 @@ void setup() {
     if (request->hasParam("x") && request->hasParam("y")) {
       int x = request->getParam("x")->value().toInt();  //ottieni parametri GET
       int y = request->getParam("y")->value().toInt();
-      if (x > 6) x = 6;
-      if (x < 0) x = 0;
-      if (x == 3) {
-        x = 0;
-      } else if (x < 3) {
-        x++;
-      }
-      if (y > 6) y = 6;
-      if (y < 0) y = 0;
-      if (y == 3) {
-        y = 0;
-      } else if (y < 3) {
-        y++;
-      }
-      /** create binary format :
-          0   0   y   y   y   x   x   x
-        x = 3 --> 000
-        x < 3 --> -1
-      */
-      char pkt = 00000000;
-      pkt += x;
-      pkt += (y << 3);
-
-      sendCmdAim(pkt);
-
+      btnHandler(x, y);
       request->send(200, "text/plain", "OK");
     } else {
       request->send(200, "text/plain", "send xy delatas");
@@ -224,19 +217,19 @@ void setup() {
   });
 
   server.on("/home/x", HTTP_GET, [](AsyncWebServerRequest *request) {
-    sendCmdAim(7);  //xx000111
+    sendCmdAim(7);  //xx 000 111
     request->send(200, "text/plain", "OK");
   });
   server.on("/home/y", HTTP_GET, [](AsyncWebServerRequest *request) {
-    sendCmdAim(56);  //xx111000
+    sendCmdAim(56);  //xx 111 000
     request->send(200, "text/plain", "OK");
   });
   server.on("/home", HTTP_GET, [](AsyncWebServerRequest *request) {
-    sendCmdAim(63);  //xx111111
+    sendCmdAim(63);  //xx 111 111
     request->send(200, "text/plain", "OK");
   });
   server.on("/telemetry", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";" + (autoaim ? "ON" : "OFF") + ";" + String(esp_get_free_heap_size()) + ";" + String(esp_reset_reason()) + ";");
+    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";" + (autoaim ? "ON" : "OFF") + ";" + String(esp_get_free_heap_size()) + ";" + String(esp_reset_reason()) + ";" String(heap_caps_get_largest_free_block(0)) + ";");
   });
   server.on("/aim", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/plain", autoaim ? "ON" : "OFF");
@@ -264,7 +257,19 @@ void setup() {
       }
     });
 
+  // WebSocket events, gestisco solo mesages, non frammenti, non ci sono messaggi che si avvicinano al MTU di 1500 byte (il corpo dovrebbe essere max 1436 byte per evitare frammentazione IP)
+  // onConnect, onDisconnect e onError non necessitano codice specifico, vengono gestiti internamente dal server web. per mandare i messaggi ai client uso ws.binaryAll(...);
+  wsHandler.onMessage([](AsyncWebSocket *server, AsyncWebSocketClient *client, const uint8_t *data, size_t len) {
+    /**Todo: gestire i messaggi in arrivo
+     Da gestire: 
+      - On/Off Autoaim
+      - Comandi di movimento
+      - ¿ scambio tipo immagine (dimage, mimage) ?
+     */
+  }); 
 
+  
+  server.addHandler(&ws);     // Register WebSocket handler
   ElegantOTA.begin(&server);  // Start ElegantOTA, registers routes on server
   server.begin();             //Start server
   Serial.println("HTTP server started");
@@ -344,6 +349,20 @@ void loop() {
 
     digitalWrite(LASER_PIN, LOW);  // turn the laser off/on (OFF)
   }
+
+  if(heap_caps_get_largest_free_block(0)<60000 ){
+    Serial.println("WARNING: Not a lot of contiguous free heap, skipping ws broadcast");
+  }else{
+    if(ws.count() > 0){ // solo se c'è almeno un client connesso
+      //Todo, aggiungere 2 byte di header con il tipo di messaggio (frame, telemetry, ecc)
+
+      //esempio
+      // uint8_t header[2] = {0x01, 0x00};  // esempio di header
+      // ws.binaryAll(header, sizeof(header));
+      // ws.binaryAll((uint8_t*)frame, sizeof(frame));  //broadcast the frame to all connected clients
+    }
+  }
+
   // //fire();
   // //audio LAGS WHEN WEB STREAMING
   // if (FireSFXHandle == NULL) {  //avoid multiple tasks at the same time
