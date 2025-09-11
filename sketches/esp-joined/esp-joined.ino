@@ -152,7 +152,7 @@ void websocketTelemetryDistribution(void *param) {
         Serial.println("Telemetry buffer overflow"); 
       }
     }
-    vTaskDelay(500 / portTICK_PERIOD_MS);  //~500ms
+    vTaskDelay(1500 / portTICK_PERIOD_MS);  //~500ms
   }
 }
 

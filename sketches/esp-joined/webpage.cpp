@@ -234,7 +234,7 @@ const char *html PROGMEM = R"rawliteral(
 
 		let lastFrameTs = performance.now();
 
-		ws.onmessage = (event) => {
+		ws.onmessage = async (event) => {
 			let data = event.data;
 			if (!(data instanceof Blob)) {
 				console.error('Received non-binary message');
@@ -244,6 +244,8 @@ const char *html PROGMEM = R"rawliteral(
 				console.error('Received too small binary message');
 				return; // ignore too small messages
 			}
+			// Convert the Blob to an ArrayBuffer
+			data = await data.arrayBuffer();
 			let int8Array = new Uint8Array(data, 0, 2);
 			if(int8Array[0] !== 0x7f){
 				console.error('Received message with invalid header');
@@ -252,7 +254,7 @@ const char *html PROGMEM = R"rawliteral(
 			let msgType = int8Array[1];
 			switch(msgType){
 				case 1:
-					updateFrame(new Int16Array(data, 3), new Int16Array(data, 2, 1)[0]); // skip header bytes + type short
+					updateFrame(new Int16Array(data, 4), new Int16Array(data, 2, 1)[0]); // skip header bytes + type short
 					break;
 				case 2:
 					updateTelemetry(new TextDecoder().decode(data.slice(2))); // skip header bytes
