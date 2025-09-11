@@ -39,7 +39,7 @@ const char *html PROGMEM = R"rawliteral(
 			background: #000;
 			box-shadow: 0 0 12px rgba(0, 0, 0, .6);
 			cursor: crosshair;
-			/* Non so perchè non serve altro codice, ma trasform cambia anche l'output di offsetX*/
+			/* Non so perchè non serve altro codice, ma trasform cambia anche l'output di offsetX
 			(offsetX ritorna le coordinate come se non fosse invertito? le coordinate sono basate sull'oggetto, prima della trasformazione?) */
 			transform: scaleX(-1);
 		}
