@@ -51,20 +51,20 @@ void setupWireless() {
   WiFi.begin(STA_SSID, STA_PASS);
   Serial.print("[STA] Connecting to WiFi: ");
   Serial.println(STA_SSID);
-  // Try to connect for up to 20 seconds, then give up
+  // Prova la connessione per 20 secondi poi smette di aspettare (potrebbe sempre collegarsi in seguito)
   unsigned long staStart = millis();
   while (WiFi.status() != WL_CONNECTED && millis() - staStart < 20000) {
     delay(500);
     Serial.print(".");
     lb = !lb;
 # ifdef RGB_BUILTIN
-    setNEOColor(lb ? 255 : 0, lb ? 136 : 0, lb ? 68 : 0);  // orange/off blink
+    setNEOColor(lb ? 255 : 0, lb ? 136 : 0, lb ? 68 : 0);  // lampeggio aranci/off (però è bianco, non arancio, BOH)
 # else
     digitalWrite(LED_BUILTIN, lb ? HIGH : LOW);  // LED off/on
 # endif
   }
   if (WiFi.status() != WL_CONNECTED) {
-    Serial.println("\n[STA] WiFi connection timed out. Aborting...");
+    Serial.println("\n[STA] WiFi connection timed out. Continuing in AP mode only.");
   } else {
     Serial.println("\n[STA] WiFi connected. IP: " + WiFi.localIP().toString());
   }
@@ -73,14 +73,14 @@ void setupWireless() {
 
     //////// ESPNOW INIT /////////////////////
 #if defined(ESPNOW_ENABLED) && (ESPNOW_ENABLED == 1)
-    // Initialize ESP-NOW.
+    // Inizializza ESP-NOW.
     if (esp_now_init() != ESP_OK) {
-        Serial.println("[ESP-NOW] Errore di inizializzazione");
+        Serial.println("[ESP-NOW] Initialization failed");
         //while (1);
     }else{
-        // Register the receive callback function.
+        // Registra il callback di ricezione(funzione trampolino).
         esp_now_register_recv_cb(_espnow_callbackTrampoline);
-        Serial.println("[ESP-NOW] Inizializzato correttamente");
+        Serial.println("[ESP-NOW] Initialized successfully");
     }
 
 #endif

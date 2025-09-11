@@ -77,10 +77,6 @@ void applyBlur(float* frame, float* blurred) {
           sum += frame[(i+ki-vOffs)*IMG_W + (j+kj-hOffs)] * kernel[ki][kj];
         }
       }
-      
-      // Serial.println("Khst: " +String(kerhst) + " Khen: " +String(kerhen) + " Kvst: " +String(kervst) + " Kven: " +String(kerven));
-      // Serial.println("Sum: " +String(sum) + "; tot: " + String(tot));
-      // delay(1000);
       blurred[i * IMG_W + j] = sum / tot; //normalizza in base al kernel 
     }
   }
@@ -90,7 +86,7 @@ void applyBlur(float* frame, float* blurred) {
 
 void calcFixedFrame(float* frame, short* converted){ // calcola la conversione in fixed point 7 bit frazionali, offset -19457, e sovrascrive l'array converted, non tocca frame.
   for (int i = 0; i < IMG_W * IMG_H; i++) {
-      converted[i] = (short)((frame[i] * 128) - 19457);  //save a fixed point. 7 bit representing fractional,offset - 19457 to make the range -104 to 408 (-103.992188 to 408.00000)
+      converted[i] = (short)((frame[i] * 128) - 19457);  //salva come fixed point. 7 bit rappresentano la parte frazionaria, offset -152,0078125(-19457 se non consideriamo come fixed point) per rendere l'intervallo -104 a 408 (-103.992188 a 408.00000)
   }
 }
 

@@ -39,8 +39,8 @@ const char *html PROGMEM = R"rawliteral(
 			background: #000;
 			box-shadow: 0 0 12px rgba(0, 0, 0, .6);
 			cursor: crosshair;
-			/* I dont get why the temperature label works but ok
-			(offsetX still returns coordinates like it wasnt inverted? the coordinates are object based, before the transform?) */
+			/* Non so perchè non serve altro codice, ma trasform cambia anche l'output di offsetX*/
+			(offsetX ritorna le coordinate come se non fosse invertito? le coordinate sono basate sull'oggetto, prima della trasformazione?) */
 			transform: scaleX(-1);
 		}
 
@@ -162,13 +162,13 @@ const char *html PROGMEM = R"rawliteral(
 		<!-- Button Matrix -->
 		<div id="buttonGrid" class="grid"></div>
 
-		<!-- Action buttons under matrix -->
+		<!-- Bottone Home composto -->
 		<div class="action-bar d-flex justify-content-center">
-			<!-- Left full Home button -->
+			<!-- Bottone Home completo -->
 			<button class="btn btn-outline-light d-flex align-items-center justify-content-center" id="homeAllBtn"
 				type="button"
 				style="min-width:200px;border-bottom-right-radius:0;border-top-right-radius:0;">Home</button>
-			<!-- Right split vertical stack -->
+			<!-- Bottone home composito -->
 			<div class="d-flex flex-column" style="min-width:100px;">
 				<button class="btn btn-outline-light" id="homeXBtn" type="button"
 					style="border-bottom-left-radius:0;border-top-left-radius:0;border-bottom-right-radius:0;">Horizontal</button>
@@ -197,7 +197,7 @@ const char *html PROGMEM = R"rawliteral(
 
 		let lastVals = Array(32 * 24).fill(0);
 
-		// Build button matrix
+		// Costruzione della griglia di bottoni 7x7
 		const grid = document.getElementById('buttonGrid');
 		for (let y = 0; y < 7; y++) {
 			for (let x = 0; x < 7; x++) {
@@ -213,7 +213,7 @@ const char *html PROGMEM = R"rawliteral(
 			}
 		}
 
-		// Home buttons (composite)
+		// Home buttons (composti)
 		const homeAllBtn = document.getElementById('homeAllBtn');
 		homeAllBtn.onclick = () => fetch('/home').catch(console.error);
 		const homeXBtn = document.getElementById('homeXBtn');
@@ -221,7 +221,7 @@ const char *html PROGMEM = R"rawliteral(
 		const homeYBtn = document.getElementById('homeYBtn');
 		homeYBtn.onclick = () => fetch('/home/y').catch(console.error);
 
-		// Thermal canvas logic
+		// Logica thermal canvas
 		const canvas = document.getElementById('thermalCanvas');
 		const ctx = canvas.getContext('2d');
 		const statusText = document.getElementById('statusText');
@@ -239,11 +239,11 @@ const char *html PROGMEM = R"rawliteral(
 			let data = event.data;
 			if (!(data instanceof Blob)) {
 				console.error('Received non-binary message');
-				return; // ignore non-binary messages
+				return; // se non è un messaggio binario, ignoro
 			}
 			if (data.size < 3) {
 				console.error('Received too small binary message');
-				return; // ignore too small messages
+				return; // ignora messaggi troppo piccoli (<3 byte, header + type + almeno 1 byte di payload)
 			}
 			// Convert the Blob to an ArrayBuffer
 			data = await data.arrayBuffer();
@@ -258,7 +258,7 @@ const char *html PROGMEM = R"rawliteral(
 					updateFrame(new Int16Array(data, 4), new Int16Array(data, 2, 1)[0]); // skip header bytes + type short
 					break;
 				case 2:
-					updateTelemetry(new TextDecoder().decode(data.slice(2))); // skip header bytes
+					updateTelemetry(new TextDecoder().decode(data.slice(2))); // rimuovi header e tipo
 					break;
 			}
 		};
@@ -275,7 +275,7 @@ const char *html PROGMEM = R"rawliteral(
 					for (let i = 0; i < vals.length; i++) { const v = vals[i]; if (v > max) { max = v; maxIndex = i; } if (v < min) min = v; }
 					const span = max - min || 1;
 					lastVals = vals;
-					// Draw image
+					// disegna su canvas
 					const imageData = ctx.createImageData(canvas.width, canvas.height);
 					const data = imageData.data;
 					for (let i = 0; i < vals.length && i < canvas.width * canvas.height; i++) {
@@ -294,7 +294,7 @@ const char *html PROGMEM = R"rawliteral(
 					}
 					break;
 				case 2: // pixel classification map
-					// First two bytes are the threshold
+					// i primi 2 byte sono lo short del threshold
 					let threshold = ((new Int16Array(frameBuffer, 0, 1))[0] + 19457) / 128.0; // da short storto a float
 					rangeText.textContent = `Threshold: ${threshold.toFixed(1)}°C`;
 					const byteArray = new Int8Array(frameBuffer, 2); // skip threshold bytes
@@ -328,12 +328,12 @@ const char *html PROGMEM = R"rawliteral(
 								data2[di + 1] = 128;
 								data2[di + 2] = 128;
 						}
-						data2[di + 3] = 255; // always full opacity
+						data2[di + 3] = 255; // non uso trasparenza
 					}
 					ctx.putImageData(imageData2, 0, 0);
 					break;
 			}
-			// Status updates
+			// Aggiornamenti dello status
 			const now = performance.now();
 			const fps = 1000 / (now - lastFrameTs);
 			lastFrameTs = now;
@@ -341,8 +341,6 @@ const char *html PROGMEM = R"rawliteral(
 			fpsText.textContent = `FPS: ${fps.toFixed(1)}`;
 		}
 
-
-		//let telInt = setInterval(updateTelemetry, 2000);
 		// Telemetry (core temp & WiFi dBm)
 		async function updateTelemetry(telemetryStr) {
 			let vals = telemetryStr.trim().split(/;/);
@@ -404,7 +402,7 @@ const char *html PROGMEM = R"rawliteral(
 				resetText.classList.remove('text-bg-info');
 				resetText.classList.add('text-bg-danger');
 			}
-			// Contiguous Heap available (la barra maxContiguousBar mostra la memoria libera, ma non continua al blocco più grande disponibile)
+			// Contiguous Heap available (la barra maxContiguousBar mostra la memoria libera ma frammentata, cioè non fa parte del blocco più grande disponibile)
 			const maxBlock = parseInt(vals[5]);
 			const blockPerc = Math.max(heapPerc, 100 - Math.round((maxBlock / heapTotal) * 100));
 			document.getElementById('maxContiguousBar').style.width = `${blockPerc - heapPerc}%`;
@@ -469,11 +467,11 @@ const char *html PROGMEM = R"rawliteral(
 				tempLabel.style.opacity = '0';
 				return;
 			}
-			// Get the on-screen coordinates relative to the canvas.
+			// Coordinate del puntatore sopra al canvas.
 			const offsetX = event.offsetX;
 			const offsetY = event.offsetY;
 
-			// Apply the scaling factor to get the coordinates in the 10x10 pixel grid.
+			// Scala le coordinate per ottenere il pixel puntato.
 			const x = Math.floor(offsetX * scaleFactor);
 			const y = Math.floor(offsetY * scaleFactor);
 			lastX = x;
@@ -494,11 +492,11 @@ const char *html PROGMEM = R"rawliteral(
 			tempLabel.style.opacity = '0';
 		});
 		canvas.addEventListener('click', (event) => {
-			// Change view to pixels classification and back
-			tempLabel.style.opacity = '0';// hide label on click (available only on thermal view)
+			// Al click, cambio pagina (thermal <-> class map)
+			tempLabel.style.opacity = '0';// nascondi label al click (viene rimostrata quando serve nella pagina termica)
 			canvasPage = 1 + (canvasPage) % 2; // toggle 1-2
-			ws.send(byteToUint8Array([0x7f,0x03,canvasPage])); // send request to change page
-			ctx.clearRect(0, 0, canvas.width, canvas.height); // clear canvas to have an instant feedback
+			ws.send(byteToUint8Array([0x7f,0x03,canvasPage])); // invia messaggio di cambio pagina tramite WebSocket
+			ctx.clearRect(0, 0, canvas.width, canvas.height); // svuota il canvas per avere un feedback immediato prima della ricezione del nuovo frame
 		});
 
 
@@ -561,12 +559,11 @@ const char *html PROGMEM = R"rawliteral(
 		}
 		/////////////////////////////////////////////////////////////////
 
-		function byteToUint8Array(byteArray) {
+		function byteToUint8Array(byteArray) { // converte array di byte in Uint8Array (copia i valori in un array appena generato della dimensione giusta)
 			var uint8Array = new Uint8Array(byteArray.length);
 			for (var i = 0; i < uint8Array.length; i++) {
 				uint8Array[i] = byteArray[i];
 			}
-
 			return uint8Array;
 		}
 	</script>
