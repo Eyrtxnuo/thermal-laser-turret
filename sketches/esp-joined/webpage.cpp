@@ -121,8 +121,9 @@ const char *html PROGMEM = R"rawliteral(
 				<div class="progress" style="display:inline-flex; width:100px; height:7px;">
 					<div id="heapProgressBar" class="progress-bar" role="progressbar" style="width:0; height:100%;">
 					</div>
-					
-					<div id="maxContiguousBar" class="progress-bar" role="progressbar" style="opacity: 30%;width:0; height:100%;">
+
+					<div id="maxContiguousBar" class="progress-bar" role="progressbar"
+						style="opacity: 30%;width:0; height:100%;">
 					</div>
 				</div>
 
@@ -240,19 +241,19 @@ const char *html PROGMEM = R"rawliteral(
 				console.error('Received non-binary message');
 				return; // ignore non-binary messages
 			}
-			if(data.size < 3){
+			if (data.size < 3) {
 				console.error('Received too small binary message');
 				return; // ignore too small messages
 			}
 			// Convert the Blob to an ArrayBuffer
 			data = await data.arrayBuffer();
 			let int8Array = new Uint8Array(data, 0, 2);
-			if(int8Array[0] !== 0x7f){
+			if (int8Array[0] !== 0x7f) {
 				console.error('Received message with invalid header');
 				return; // ignore invalid header
 			}
 			let msgType = int8Array[1];
-			switch(msgType){
+			switch (msgType) {
 				case 1:
 					updateFrame(new Int16Array(data, 4), new Int16Array(data, 2, 1)[0]); // skip header bytes + type short
 					break;
@@ -383,7 +384,7 @@ const char *html PROGMEM = R"rawliteral(
 				heapText.querySelector('.progress-bar').classList.add('text-bg-danger');
 				heapText.querySelector('.progress-bar').classList.remove('text-bg-primary', 'text-bg-warning');
 			}
-			
+
 			// Reset reason
 			const resetReason = vals[4] || "-1";
 			let resetCode = reasonValToCode(parseInt(resetReason));
@@ -406,7 +407,7 @@ const char *html PROGMEM = R"rawliteral(
 			// Contiguous Heap available (la barra maxContiguousBar mostra la memoria libera, ma non continua al blocco più grande disponibile)
 			const maxBlock = parseInt(vals[5]);
 			const blockPerc = Math.max(heapPerc, 100 - Math.round((maxBlock / heapTotal) * 100));
-			document.getElementById('maxContiguousBar').style.width = `${blockPerc-heapPerc}%`;
+			document.getElementById('maxContiguousBar').style.width = `${blockPerc - heapPerc}%`;
 			const tooltipInstance = bootstrap.Tooltip.getInstance(heapText);
 			if (tooltipInstance) {
 				tooltipInstance.setContent({ '.tooltip-inner': `${heapUsed} / ${heapTotal} B Max block: ${maxBlock} B` });
@@ -464,7 +465,7 @@ const char *html PROGMEM = R"rawliteral(
 
 		let lastX = -1, lastY = -1;
 		canvas.addEventListener('mousemove', (event) => {
-			if(canvasPage !== 1){
+			if (canvasPage !== 1) {
 				tempLabel.style.opacity = '0';
 				return;
 			}
@@ -495,7 +496,8 @@ const char *html PROGMEM = R"rawliteral(
 		canvas.addEventListener('click', (event) => {
 			// Change view to pixels classification and back
 			tempLabel.style.opacity = '0';// hide label on click (available only on thermal view)
-			canvasPage = 1 + (canvasPage)%2; // toggle 1-2
+			canvasPage = 1 + (canvasPage) % 2; // toggle 1-2
+			ws.send(byteToUint8Array([0x7f,0x03,canvasPage])); // send request to change page
 			ctx.clearRect(0, 0, canvas.width, canvas.height); // clear canvas to have an instant feedback
 		});
 
@@ -558,6 +560,15 @@ const char *html PROGMEM = R"rawliteral(
 			}
 		}
 		/////////////////////////////////////////////////////////////////
+
+		function byteToUint8Array(byteArray) {
+			var uint8Array = new Uint8Array(byteArray.length);
+			for (var i = 0; i < uint8Array.length; i++) {
+				uint8Array[i] = byteArray[i];
+			}
+
+			return uint8Array;
+		}
 	</script>
 </body>
 
