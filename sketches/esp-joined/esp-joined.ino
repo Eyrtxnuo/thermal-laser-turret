@@ -1,4 +1,4 @@
-#if defined(USB_PID) && (USB_PID == 0x822B)
+#if defined(USB_PID) && (USB_PID == 0x822B) 
 #pragma message "Compiling for ESP32-S3-Zero"
 #define ESPS3
 #else
@@ -12,7 +12,7 @@
 #include <ESPAsyncWebServer.h>
 #include <ElegantOTA.h>
 
-#define RXD2 4  //useless unused, at least for now 
+#define RXD2 4  //non in uso, RX non è neanche collegato
 #define TXD2 7
 #define BUZZER_PIN 2
 #define LASER_PIN 3
@@ -24,59 +24,59 @@
 #include "webpage.h"
 #include "aiming.h"
 #include "wlsetup.h"
-#ifdef ESPS3
+#ifdef ESPS3  // solo ESP32-S3 ha il neopixel
 #include "neopixel.h"
 #endif
 
 Adafruit_MLX90640 mlx;
 float frame[IMG_W * IMG_H];
 float blurred[IMG_W * IMG_H];
-#define FIXED_TRESHOLD_OFFSET 5  // gradi sopra il treshold per considerare un pixel come potenziale target
+#define FIXED_TRESHOLD_OFFSET 2  // gradi sopra il treshold per considerare un pixel come potenziale target
 
 
 
-AsyncWebServer server(80);  //exactly like the normal <WebServer.h> but doesn't need server.handleClient();
+AsyncWebServer server(80);  //esattamente come il normale <WebServer.h> ma non ha bisogno di server.handleClient(); nel loop
 static AsyncWebSocketMessageHandler wsHandler;
 static AsyncWebSocket ws("/ws", wsHandler.eventHandler()); // registrazione socket a ws://[esp ip]/ws
-const uint8_t wsMsgHeader[] = {0x7f};  // esempio di header
-const uint8_t wsMsgTypeFrame = 0x01; // esempio di tipo messaggio
-const uint8_t wsMsgTypeTelemetry = 0x02; // esempio di tipo messaggio
+const uint8_t wsMsgHeader[] = {0x7f};  // header fisso per tutti i messaggi websocket
+const uint8_t wsMsgTypeFrame = 0x01; // identificatore per i messaggi di tipo frame
+const uint8_t wsMsgTypeTelemetry = 0x02; // identificatore per i messaggi di tipo telemetry
 
-static uint8_t wsFrameHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeFrame)]; //calcola all'avvio gli header per i tipi di messaggio
+static uint8_t wsFrameHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeFrame)]; // gli header per i tipi di messaggio sono calcolati a setup (header fisso (byte) + tipo messaggio (byte))
 static uint8_t wsTelemetryHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeTelemetry)];
 
 #define WS_FRAME_HEADER_SIZE (sizeof(wsFrameHeader))
-#define WS_FRAME_HEADER_SHORTS (WS_FRAME_HEADER_SIZE + sizeof(short) - 1) / sizeof(short)
+#define WS_FRAME_HEADER_SHORTS (WS_FRAME_HEADER_SIZE + sizeof(short) - 1) / sizeof(short) // calocolo il numero di short necessari per contenere l'header (allineato a short)
 
 
-bool autoaim = true;
+bool autoaim = true; // se true, l'autoaim è attivo
 bool sendMap = false; // se true invia mimage, altrimenti dimage
 
-float background_treshold; //initialized to the calculated treshold of first image.
+float background_treshold; //treshold calcolato di 70° percentile dei pixel (media temporale dei percentili dei frame).
 
 
 char applyChecksum(char msg) {
-  //Checksum: first 2 bits (most valuable) set to have even bits and odd bits parity
+  //Checksum: i primi 2 bit (most valuable) sono da impostare per assicurare la parità pari e dispari dei restanti 6 bit.
   bool evenParity = 0;
   bool oddParity = 0;
-  for (int b = 0; b < 6; b++) {  //skip the 2 most significant bits, they will be overridden by checksum
-    char bit = (msg >> b) & 1;   //get bit at place b
+  for (int b = 0; b < 6; b++) {  // considero solo i primi 6 bit, non quelli che devo compilare
+    char bit = (msg >> b) & 1;   //ottengo il bit in posizione b
     if (b % 2 == 0) {
-      evenParity ^= bit;  // invert if bit = 1 (even bits)
+      evenParity ^= bit;  // inversione se il bit è 1.
     } else {
-      oddParity ^= bit;  // same but odd
+      oddParity ^= bit;  // inversione se il bit è 1.
     }
   }
-  msg |= 64 * evenParity;  //bit 2^6 set as evenParity
-  msg |= 128 * oddParity;  //bit 2^7 set as oddParity
+  msg |= 64 * evenParity;  //bit 2^6 imposto come calcolata la parità pari
+  msg |= 128 * oddParity;  //bit 2^7 imposto come calcolata la parità dispari
   return msg;
 }
 
 void sendCmdAim(char msg) {
-  Serial1.print(applyChecksum(msg));
+  Serial1.print(applyChecksum(msg)); // invio il comando con checksum sulla seriale1 (ad Arduino)
 }
 
-String telemetryString(){
+String telemetryString(){ // formato: temp;wifiStatus;aimStatus;heapUsed;resetReason;maxContiguousHeap
   return String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";" + (autoaim ? "ON" : "OFF") + ";" + String(esp_get_free_heap_size()) + ";" + String(esp_reset_reason()) + ";" + String(heap_caps_get_largest_free_block(0)) + ";";
 }
 
@@ -95,7 +95,7 @@ void btnHandler(int x, int y) { // handler dei bottoni web, x e y da 0 a 6, non 
   } else if (y < 3) {
     y++;
   }
-  /** create binary format :
+  /** binary format :
       0   0   y   y   y   x   x   x
     x = 3 --> 000
     x < 3 --> -1
@@ -116,7 +116,7 @@ void playRandomBlaster() {
   for (int freq = startFreq; freq >= endFreq; freq -= step) {
     ledcWriteTone(BUZZER_PIN, freq);
     ledcWrite(BUZZER_PIN, 40);
-    vTaskDelay(8 / portTICK_PERIOD_MS);  //8ms for 25 steps
+    vTaskDelay(8 / portTICK_PERIOD_MS);  //8ms per 25 steps
   }
   ledcWriteTone(BUZZER_PIN, 0);
   ledcWrite(BUZZER_PIN, 40);
@@ -130,30 +130,30 @@ TaskHandle_t FireSFXHandle = NULL;
 void fireTask(void *param) {
   fire();
 
-  digitalWrite(LASER_PIN, LOW);  // turn the laser off/on
+  digitalWrite(LASER_PIN, LOW);  // laser off
   TaskHandle_t *handle = (TaskHandle_t *)param;
-  *handle = NULL;  //set handle to NULL
+  *handle = NULL;  //cancella il proprio handle (possibile race condition?? {TODO})
   vTaskDelete(NULL);
 }
 
-void elegantOTALoop(void *param) {
+void elegantOTALoop(void *param) {//task e non loop() per rendere indipendente il loop OTA dal loop principale (non gira se MLX non risponde)
   while (true) {
     ElegantOTA.loop();
     vTaskDelay(1000 / portTICK_PERIOD_MS); //~1s
   }
 }
 
-void websocketTelemetryDistribution(void *param) {
-  static char telemetryBuf[256]; //buffer statico per non allocare ogni volta
+void websocketTelemetryDistribution(void *param) { // task e non loop() per rendere indipendente la trasmissione della telemetria dal loop principale (non gira se MLX non risponde)
+  static char telemetryBuf[256]; //buffer statico per evitare frammentazione heap
   while (true) {// sempre attivo
-    if(ws.count() > 0){ 
+    if(ws.count() > 0){ // solo se c'è almeno un client connesso
       String tel = telemetryString();
       if (tel.length() + sizeof(wsTelemetryHeader) < sizeof(telemetryBuf)) {
         memcpy(telemetryBuf, wsTelemetryHeader, sizeof(wsTelemetryHeader));
-        memcpy(telemetryBuf + sizeof(wsTelemetryHeader), tel.c_str(), tel.length());
-        ws.binaryAll(telemetryBuf, sizeof(wsTelemetryHeader) + tel.length());  // broadcast the telemetry to all connected clients
+        memcpy(telemetryBuf + sizeof(wsTelemetryHeader), tel.c_str(), tel.length()); // aggiungere header e stringa al buffer. (non serve sovrascrivere il resto del buffer, binaryAll usa la lunghezza specificata)
+        ws.binaryAll(telemetryBuf, sizeof(wsTelemetryHeader) + tel.length());  // manda a tutti i client connessi
       } else {
-        Serial.println("Telemetry buffer overflow"); 
+        Serial.println("Telemetry buffer overflow");// non dovrebbe mai succedere 256 byte sono esagerati (la stringa è +- 28 caratteri)
       }
     }
     vTaskDelay(1500 / portTICK_PERIOD_MS);  //~500ms
@@ -163,9 +163,9 @@ void websocketTelemetryDistribution(void *param) {
 void wsMessageHandler(AsyncWebSocket *server, AsyncWebSocketClient *client, const uint8_t *data, size_t len) {
   /**Todo: gestire i messaggi in arrivo
    Da gestire: 
-    - On/Off Autoaim
+    - On/Off Autoaim ✅ (da testare meglio)
     - Comandi di movimento
-    - scambio tipo immagine (dimage, mimage)
+    - scambio tipo immagine (dimage, mimage) ✅
    */
   if (len < 3) return; // messaggio troppo corto
   if (data[0] != 0x7f) return; // header non valido
@@ -178,7 +178,7 @@ void wsMessageHandler(AsyncWebSocket *server, AsyncWebSocketClient *client, cons
       } else if (data[2] == '0') {
         autoaim = false;
         Serial.println("[AA] Disabled (WS)");
-      } //invalid values are ignored
+      } //valori non validi sono ignorati
       break;
     case 2: // movimento
       // cosè?
@@ -189,9 +189,9 @@ void wsMessageHandler(AsyncWebSocket *server, AsyncWebSocketClient *client, cons
         sendMap = true;
       } else if(data[2] == 1){
         sendMap = false;
-      } //invalid values are ignored
+      } //valori non validi sono ignorati
       break;
-    default://invalid commands are ignored
+    default://comandi non validi sono ignorati
       break;
   }
 }
@@ -199,13 +199,13 @@ void wsMessageHandler(AsyncWebSocket *server, AsyncWebSocketClient *client, cons
 void setup() {
 
   pinMode(LASER_PIN, OUTPUT);
-  ledcAttach(BUZZER_PIN, 2000, 8);  // Set up the PWM pin
+  ledcAttach(BUZZER_PIN, 2000, 8);  // Set PWM pin per il buzzer
 #ifdef RGB_BUILTIN
   pinMode(RGB_BUILTIN, OUTPUT);
-  setNEOColor(0, 255, 255);  // turn the LED azul?
+  setNEOColor(0, 255, 255);  //  LED azzurro
 #else
   pinMode(LED_BUILTIN, OUTPUT);
-  digitalWrite(LED_BUILTIN, HIGH);              // turn the LED off
+  digitalWrite(LED_BUILTIN, HIGH);   // LED off
 #endif
 
   ///////////SERIAL+WIFI INIT ////////////
@@ -213,60 +213,59 @@ void setup() {
 
   bool o = false;  //variabile per il blinking del led
   unsigned long start = millis();
-  while (!Serial && millis() - start < 500) {  // wait max 0.5 sec, else no serial for you (no serial if powered on 5v pin)
+  while (!Serial && millis() - start < 100) {  // aspetta 0.1 sec max per la seriale (poco perché la scheda montata non è connessa al PC, è tempo perso ad ogni avvio)
     delay(50);
     o = !o;
 #ifdef RGB_BUILTIN
-    setNEOColor(o ? 70 : 0, o ? 0 : 0, o ? 178 : 0);  // turn the LED blue/off
+    setNEOColor(o ? 70 : 0, o ? 0 : 0, o ? 178 : 0);  // lampeggio LED blu/off
 #else
-    digitalWrite(LED_BUILTIN, o ? HIGH : LOW);  // turn the LED off/on
+    digitalWrite(LED_BUILTIN, o ? HIGH : LOW);  // lampeggio LED
 #endif
 
-  }  //Wait for user to open terminal
+  } 
   Serial.println("Begin!");
 
 
-  Serial1.begin(9600, SERIAL_8N1, RXD2, TXD2);  //This is needed but cannot respond (only tx is really connected)
-  //no delay needed since wifi needs time
+  Serial1.begin(9600, SERIAL_8N1, RXD2, TXD2);  //Seriale che comunica con Arduino (Tx connesso, Rx non connesso)
+  //no attesa (non serve, e senza Rx l'attesa è infinita)
 
-///WL SETUP
+  /// Wireless SETUP /////////////
   ESPNOW_onDataReceived([](const esp_now_recv_info_t *recv_info, const uint8_t *incomingData, int len) {
-      Serial.println("[ESP-NOW] Data received");
+      Serial.println("[ESP-NOW] Data received"); // gestire i dati in arrivo da espnow (TODO)
       // TODO
   });
   setupWireless();
-///END WL SETUP
-  //*/
+  ////////////////////////////////
 
 
 
   ////////////WEB SERVER INIT /////////////////
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/html", html);  //html in webpage.h
+    request->send(200, "text/html", html);  //html in webpage.cpp
   });
 
 
-  server.on("/image", HTTP_GET, [](AsyncWebServerRequest *request) {
+  server.on("/image", HTTP_GET, [](AsyncWebServerRequest *request) {//deprecata, troppi dati e più lenta di /dimage (Rimozione in futuro)
     String dbufs = "";
     for (int i = 0; i < IMG_H; i++) {
       for (int j = 0; j < IMG_W; j++) {
         dbufs += String(frame[i * IMG_W + j]) + '\t';
       }
-      //dbufs += '';
     }
     request->send(200, "text/plain", dbufs);
   });
-  server.on("/rawimage", HTTP_GET, [](AsyncWebServerRequest *request) { // send raw float array as binary buffer
+  server.on("/rawimage", HTTP_GET, [](AsyncWebServerRequest *request) { // manda l'array grezzo del frame, da usare solo per il debug, deprecato per uso normale
     request->send(200, "application/octet-stream", (const uint8_t*)frame, sizeof(frame));
   });
-  server.on("/dimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // send fixed point precision (7 bits fractional) as binary buffer.  the numbers are shorts (Int16) with a scale factor of 128 and offset -19457
-    static short cnvrtImg[IMG_W * IMG_H]; // static to not fill the stack
-    calcFixedFrame(frame, cnvrtImg); // convert the frame to fixed point format
+  server.on("/dimage", HTTP_GET, [](AsyncWebServerRequest *request) {   // manda il frame come elenco di 16bit fixed point precision (7 bits decimali) come buffer binario. da short a fixed point facendo /128 e -19457.
+                                                                        // ciò crea un range usabile da -103.992188 a 408.00000 (superiore al range del sensore  che è da -40°C fino a 300°C)
+    static short cnvrtImg[IMG_W * IMG_H]; // statico per evitare frammentazione heap e allocazione dinamica
+    calcFixedFrame(frame, cnvrtImg); // chiama funzione che converte il frame in fixed point
     request->send(200, "application/octet-stream", (const uint8_t*)cnvrtImg, sizeof(cnvrtImg));
   });
-  server.on("/mimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // send mapping of pixel status. 0 = background, 1 = foreground, 2 = targeted, 3 = target ma background
-    static byte mapImg[IMG_W * IMG_H+ 2]; //first 2 bytes are reserved to send the current treshold
-    calcMapFrame(frame, mapImg, background_treshold+FIXED_TRESHOLD_OFFSET); // mappa stato pixel
+  server.on("/mimage", HTTP_GET, [](AsyncWebServerRequest *request) {  // manda il frame dei significati interni dei pixel. 0 = background, 1 = foreground, 2 = targeted, 3 = target ma background
+    static byte mapImg[IMG_W * IMG_H+ 2]; //viene inviato anche il treshold come short nelle prime due posizioni dell'array
+    calcMapFrame(frame, mapImg, background_treshold+FIXED_TRESHOLD_OFFSET); // mappa stato pixel (la funzione scrive il treshold nelle prime due posizioni dell'array)
     request->send(200, "application/octet-stream", (const uint8_t*)mapImg, sizeof(mapImg));
   });
 
@@ -302,13 +301,14 @@ void setup() {
   });
   server.on(
     "/aim", HTTP_POST,
-    [](AsyncWebServerRequest *request) {},                                                       // called before body end
-    NULL,                                                                                        // This is the onUpload handler, not needed for raw body.
-    [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {  // onBody handler, when body is complete
-      
-      // Convert binary data to a String.
+    [](AsyncWebServerRequest *request) {},                                                       // callback inizio richiesta, non serve
+    NULL,                                                                                        // callback onUpload, non serve
+    [](AsyncWebServerRequest *request, uint8_t *data, size_t len, size_t index, size_t total) {  // callback onBody (body completo ricevuto)
+
+      // il corpo dovrebbe essere testuale ("ON"/"OFF").
       String body((char*)data, len);
-      
+
+      //attiva/disattiva autoaim
       body.trim();
       if (body.equalsIgnoreCase("ON")) {
         autoaim = true;
@@ -323,7 +323,7 @@ void setup() {
       }
     });
 
-  // WebSocket events, gestisco solo mesages, non frammenti, non ci sono messaggi che si avvicinano al MTU di 1500 byte (il corpo dovrebbe essere max 1436 byte per evitare frammentazione IP)
+  // WebSocket events, gestisco solo messages, non frammenti, non ci sono messaggi che si avvicinano al MTU di 1500 byte (il corpo dovrebbe essere max 1436 byte per evitare frammentazione IP)
   // onConnect, onDisconnect e onError non necessitano codice specifico, vengono gestiti internamente dal server web. per mandare i messaggi ai client uso ws.binaryAll(...);
   wsHandler.onMessage(wsMessageHandler);
 
@@ -334,9 +334,9 @@ memcpy(wsTelemetryHeader + sizeof(wsMsgHeader), &wsMsgTypeTelemetry, sizeof(wsMs
 memcpy(wsFrameHeader, wsMsgHeader, sizeof(wsMsgHeader));
 memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFrame));
 ///////////////////////////////////////////////////////////////////////
-  
-  server.addHandler(&ws);     // Register WebSocket handler
-  ElegantOTA.begin(&server);  // Start ElegantOTA, registers routes on server
+
+  server.addHandler(&ws);     // registro gli handler per WebSocket
+  ElegantOTA.begin(&server);  // Start ElegantOTA
   server.begin();             //Start server
   Serial.println("HTTP server started");
 
@@ -345,17 +345,17 @@ memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFra
     "OTAloop",       // nome
     4096,            // stack size
     NULL,
-    0,  // priorità (0 = idle, 1 = bassa, 2+ = alta)
+    0,               // priorità (0 = idle, 1 = bassa, 2+ = alta)
     NULL);
     xTaskCreate(
-    websocketTelemetryDistribution,  // funzione
-    "WebSocketTelemetry",       // nome
-    4096,            // stack size (calcolare meglio se serve più o meno)
+    websocketTelemetryDistribution,   // funzione
+    "WebSocketTelemetry",             // nome
+    4096,                             // stack size (calcolare meglio se serve più o meno)
     NULL,
-    0,  // priorità (0 = idle, 1 = bassa, 2+ = alta)
+    0,                                // priorità (0 = idle, 1 = bassa, 2+ = alta)
     NULL);
 #ifdef RGB_BUILTIN
-  setNEOColor(221, 0, 255);  // turn the LED violet on web server on
+  setNEOColor(221, 0, 255);  // led viola: web server e wifi attivi
 #else
   digitalWrite(LED_BUILTIN, LOW);               //led on
 #endif
@@ -363,42 +363,40 @@ memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFra
   //////////MLX90640 INIT /////////////////
   // Pins: SDA=6, SCL=9
   Wire.begin(SDA, SCL);
-  Wire.setClock(400000);  // Fast Mode
+  Wire.setClock(400000);  // Fast Mode (400kHz)
 
   if (!mlx.begin(0x33, &Wire)) {  // se non è possibile contattare la termocamera, non eseguire il loop.
     //Rimangono attivi il server web, il task elegantOTAloop, e le comunicazioni wifi/espnow.
     Serial.println("MLX90640 not found! (loop() Stopped)");
     vTaskDelete(NULL);  //elimina il setup() e ne blocca l'esecuzione, bloccando di conseguenza anche il loop()
-    while (1) {delay(10);} // evita che ritardi o problemi strani continuino l'esecuzione 
+    while (1) {delay(10);} // evita che ritardi o problemi strani continuino l'esecuzione (safety loop)
   }
   //configurazione parametri camera
-  mlx.setMode(MLX90640_CHESS);
-  mlx.setResolution(MLX90640_ADC_16BIT);
-  mlx.setRefreshRate(MLX90640_16_HZ);
+  mlx.setMode(MLX90640_CHESS); // chess o interleaved: chess dovrebbe avere meno artefatti secondo il datasheet
+  mlx.setResolution(MLX90640_ADC_16BIT); // 16 bit ADC è stabile, 17 e 18 non li ho testati
+  mlx.setRefreshRate(MLX90640_16_HZ); // è già tanto che va a 16Hz, 32 non ci provo neache
 
   Serial.println("MLX90640 ready ✅");
   
   if (mlx.getFrame(frame) != 0) {
     Serial.println("Failed to get init frame.");
-    background_treshold = 27; //standard value
+    background_treshold = 27; //valore standard di inizio come fallback
     #ifdef RGB_BUILTIN
-      setNEOColor(255, 255, 0);  //LED yellow on, warning.
+      setNEOColor(255, 255, 0);  //LED giallo, warning(possibile instabilità della cam).
     #endif
   } else{
     background_treshold = frameTreshold(frame);
     #ifdef RGB_BUILTIN
-      setNEOColor(0, 255, 0);  //LED green on all ok.
+      setNEOColor(0, 255, 0);  //LED verde, tutto ok.
     #endif
   }
 
+  digitalWrite(LASER_PIN, HIGH);  // laser on
 }
 
 
 void loop() {
-  // int temp = temperatureRead();
-  // Serial.println("CTemp: " + String(temp) +"; TJunction: " +String(125-temp));
   
-  digitalWrite(LASER_PIN, HIGH);  // turn the laser off/on (ON)
   if (mlx.getFrame(frame) != 0) {
     Serial.println("Failed to get frame 😓");
     return;
@@ -413,17 +411,15 @@ void loop() {
   background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*frameTreshold(frame));
   if(autoaim){
     auto point = getMaxPoint(frame);//target
-    if (point.temp > background_treshold+FIXED_TRESHOLD_OFFSET) {  // fire only at hot points, no fire if max temp is low. //TODO: dinamic temp threshold
-      auto ofs = calcOffsets(point);
-      sendCmdAim(offsetToMsg(ofs));
+    if (point.temp > background_treshold+FIXED_TRESHOLD_OFFSET) {  // spara solo se il punto più caldo è sopra il treshold di un certo margine(evitare di sparare all'impazzata se non c'è un target)
+      auto ofs = calcOffsets(point); // calcola movimenti da effettuare
+      sendCmdAim(offsetToMsg(ofs)); // trasforma in messaggio e invia
     }
-
-    ///////////////////////////////////
-
-    digitalWrite(LASER_PIN, LOW);  // turn the laser off/on (OFF)
   }
+  ////////////////////////////////////
 
-  if(heap_caps_get_largest_free_block(0)<60000 ){
+  //////// WEBSOCKET FRAME DELIVERY //////////
+  if(heap_caps_get_largest_free_block(0)<60000 ){ // se non c'è abbastanza heap contiguo, salta la trasmissione del frame (aspetta che qualcosa si liberi, cerca di evitare frammentazione sotto i 60000 byte)
     Serial.println("WARNING: Not a lot of contiguous free heap, skipping ws broadcast");
   }else{
     if(ws.count() > 0){ // solo se c'è almeno un client connesso
@@ -431,14 +427,14 @@ void loop() {
       static byte mapImg[IMG_W * IMG_H + 2 + (WS_FRAME_HEADER_SHORTS + 1)*sizeof(short)]; // header (allineato a short) + frame type (short) + 2 byte treshold + mappa
       if(!sendMap){
         //frame termico
-        calcFixedFrame(frame, cnvrtImg + WS_FRAME_HEADER_SHORTS + 1); // convert the frame to fixed point format
+        calcFixedFrame(frame, cnvrtImg + WS_FRAME_HEADER_SHORTS + 1); // chiama funzione che converte il frame in fixed point (passo puntatore dopo l'header e il tipo di messaggio)
 
         memcpy(cnvrtImg, wsFrameHeader, sizeof(wsFrameHeader)); // copia l'header all'inizio del buffer
         cnvrtImg[WS_FRAME_HEADER_SHORTS] = (short)1; // copia il tipo di messaggio subito dopo l'header, allineato a short: 1 = frame termico, 2 = mappa pixel
         ws.binaryAll((uint8_t*)cnvrtImg, sizeof(cnvrtImg));  //broadcast the frame to all connected clients
       }else{
         // mappa
-        calcMapFrame(frame, mapImg + (WS_FRAME_HEADER_SHORTS + 1)*sizeof(short), background_treshold+FIXED_TRESHOLD_OFFSET); // mappa stato pixel
+        calcMapFrame(frame, mapImg + (WS_FRAME_HEADER_SHORTS + 1)*sizeof(short), background_treshold+FIXED_TRESHOLD_OFFSET); // mappa stato pixel (passo puntatore dopo l'header e il tipo di messaggio)
 
         memcpy(mapImg, wsFrameHeader, sizeof(wsFrameHeader)); // copia l'header all'inizio del buffer
         *((short*)&mapImg[WS_FRAME_HEADER_SHORTS*2]) = (short)2; // copia il tipo di messaggio subito dopo l'header, allineato a short: 1 = frame termico, 2 = mappa pixel
@@ -446,10 +442,11 @@ void loop() {
       }
     }
   }
+  ///////////////////////////////////////////
 
-  // //fire();
+  //TODO: spari 
   // //audio LAGS WHEN WEB STREAMING
-  // if (FireSFXHandle == NULL) {  //avoid multiple tasks at the same time
+  // if (FireSFXHandle == NULL) {  //spara solo se l'ultimo effetto sonoro è finito
   //   xTaskCreate(
   //     fireTask,        // funzione
   //     "PlaySFX",  // nome
