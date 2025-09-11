@@ -97,15 +97,15 @@ void calcFixedFrame(float* frame, short* converted){ // calcola la conversione i
 void calcMapFrame(float* frame, byte* map, float treshold){
   
     for (int i = 0; i < IMG_W * IMG_H; i++) {
-      mapImg[i+2] = (frame[i]>treshold)?1:0; // 0 = background, 1 = foreground
+      map[i+2] = (frame[i]>treshold)?1:0; // 0 = background, 1 = foreground
     }
     tempP max = getMaxPoint(frame);//target
     if(max.temp>treshold){ // sovrascrivi il target nell'immagine mappata
-      mapImg[max.y*IMG_W + max.x] = 2; //target
+      map[max.y*IMG_W + max.x] = 2; //target
     }else{
-      mapImg[max.y*IMG_W + max.x] = 3; //target background
+      map[max.y*IMG_W + max.x] = 3; //target background
     }
-    *((short*)&mapImg[0]) = (short)((treshold * 128) - 19457);  //salva il treshold nel formato numerico di /dimage, nelle posizioni 0 e 1 dell'array (trasforma il puntatore ad array di byte in puntatore a short per scrivere in cella 0 che nell'array di byte sono le celle 1 e 2)
+    *((short*)&map[0]) = (short)((treshold * 128) - 19457);  //salva il treshold nel formato numerico di /dimage, nelle posizioni 0 e 1 dell'array (trasforma il puntatore ad array di byte in puntatore a short per scrivere in cella 0 che nell'array di byte sono le celle 1 e 2)
     
 }
 

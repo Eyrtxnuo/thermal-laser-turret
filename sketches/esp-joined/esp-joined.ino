@@ -229,7 +229,7 @@ void setup() {
     request->send(200, "text/plain", "OK");
   });
   server.on("/telemetry", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";" + (autoaim ? "ON" : "OFF") + ";" + String(esp_get_free_heap_size()) + ";" + String(esp_reset_reason()) + ";" String(heap_caps_get_largest_free_block(0)) + ";");
+    request->send(200, "text/plain", String(temperatureRead()) + ";" + ((WiFi.RSSI() == 0) ? "AP" : String(WiFi.RSSI()) + " dBm") + ";" + (autoaim ? "ON" : "OFF") + ";" + String(esp_get_free_heap_size()) + ";" + String(esp_reset_reason()) + ";" + String(heap_caps_get_largest_free_block(0)) + ";");
   });
   server.on("/aim", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/plain", autoaim ? "ON" : "OFF");

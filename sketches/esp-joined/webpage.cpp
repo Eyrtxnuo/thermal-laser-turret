@@ -236,7 +236,7 @@ const char *html PROGMEM = R"rawliteral(
 			try {
 				switch (canvasPage) {
 					case 1:
-						const resp = await fetch('/dimage(5)', { cache: 'no-store' });
+						const resp = await fetch('/dimage', { cache: 'no-store' });
 						if (!resp.ok) throw new Error('Failed to fetch thermal image');
 						const rsp = await resp.arrayBuffer();
 
