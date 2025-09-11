@@ -292,11 +292,11 @@ void setup() {
   Wire.begin(SDA, SCL);
   Wire.setClock(400000);  // Fast Mode
 
-  if (!mlx.begin(0x33, &Wire)) {
-    Serial.println("MLX90640 not found! (Stopped)");
-    while (1) {
-      delay(879);  //avoid freeloops
-    };
+  if (!mlx.begin(0x33, &Wire)) {  // se non è possibile contattare la termocamera, non eseguire il loop.
+    //Rimangono attivi il server web, il task elegantOTAloop, e le comunicazioni wifi/espnow.
+    Serial.println("MLX90640 not found! (loop() Stopped)");
+    vTaskDelete(NULL);  //elimina il setup() e ne blocca l'esecuzione, bloccando di conseguenza anche il loop()
+    while (1) {delay(10);} // evita che ritardi o problemi strani continuino l'esecuzione 
   }
   //configurazione parametri camera
   mlx.setMode(MLX90640_CHESS);
@@ -354,12 +354,13 @@ void loop() {
     Serial.println("WARNING: Not a lot of contiguous free heap, skipping ws broadcast");
   }else{
     if(ws.count() > 0){ // solo se c'è almeno un client connesso
-      //Todo, aggiungere 2 byte di header con il tipo di messaggio (frame, telemetry, ecc)
-
+      uint8_t header[2] = {0x7f, 0x01};  // esempio di header
+      static short cnvrtImg[IMG_W * IMG_H + (sizeof(header) + sizeof(short) - 1) / sizeof(short)]; // immagine convertita + header (allineato a short) 
+      calcFixedFrame(frame, cnvrtImg+1); // convert the frame to fixed point format
+    
       //esempio
-      // uint8_t header[2] = {0x01, 0x00};  // esempio di header
-      // ws.binaryAll(header, sizeof(header));
-      // ws.binaryAll((uint8_t*)frame, sizeof(frame));  //broadcast the frame to all connected clients
+      memcpy(cnvrtImg, header, sizeof(header));
+      ws.binaryAll((uint8_t*)cnvrtImg, sizeof(cnvrtImg));  //broadcast the frame to all connected clients
     }
   }
 
