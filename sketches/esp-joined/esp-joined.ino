@@ -45,8 +45,12 @@ const uint8_t wsMsgTypeTelemetry = 0x02; // esempio di tipo messaggio
 static uint8_t wsFrameHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeFrame)]; //calcola all'avvio gli header per i tipi di messaggio
 static uint8_t wsTelemetryHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeTelemetry)];
 
+#define WS_FRAME_HEADER_SIZE (sizeof(wsFrameHeader))
+#define WS_FRAME_HEADER_SHORTS (WS_FRAME_HEADER_SIZE + sizeof(short) - 1) / sizeof(short)
+
 
 bool autoaim = true;
+bool sendMap = false; // se true invia mimage, altrimenti dimage
 
 float background_treshold; //initialized to the calculated treshold of first image.
 
@@ -156,6 +160,41 @@ void websocketTelemetryDistribution(void *param) {
   }
 }
 
+void wsMessageHandler(AsyncWebSocket *server, AsyncWebSocketClient *client, const uint8_t *data, size_t len) {
+  /**Todo: gestire i messaggi in arrivo
+   Da gestire: 
+    - On/Off Autoaim
+    - Comandi di movimento
+    - scambio tipo immagine (dimage, mimage)
+   */
+  if (len < 3) return; // messaggio troppo corto
+  if (data[0] != 0x7f) return; // header non valido
+  uint8_t msgType = data[1]; // tipo di messaggio: 1 = autoaim, 2 = movimento, 3 = tipo immagine
+  switch (msgType) {
+    case 1: // autoaim
+      if (data[2] == 1) {
+        autoaim = true;
+        Serial.println("[AA] Enabled (WS)");
+      } else if (data[2] == '0') {
+        autoaim = false;
+        Serial.println("[AA] Disabled (WS)");
+      } //invalid values are ignored
+      break;
+    case 2: // movimento
+      // cosè?
+      //btnHandler((data[2] >> 0) & 0x07, (data[2] >> 3) & 0x07); // x = bits 0-2, y = bits 3-5
+      break;
+    case 3: // tipo immagine
+      if(data[2] == 2){
+        sendMap = true;
+      } else if(data[2] == 1){
+        sendMap = false;
+      } //invalid values are ignored
+      break;
+    default://invalid commands are ignored
+      break;
+  }
+}
 
 void setup() {
 
@@ -286,15 +325,9 @@ void setup() {
 
   // WebSocket events, gestisco solo mesages, non frammenti, non ci sono messaggi che si avvicinano al MTU di 1500 byte (il corpo dovrebbe essere max 1436 byte per evitare frammentazione IP)
   // onConnect, onDisconnect e onError non necessitano codice specifico, vengono gestiti internamente dal server web. per mandare i messaggi ai client uso ws.binaryAll(...);
-  wsHandler.onMessage([](AsyncWebSocket *server, AsyncWebSocketClient *client, const uint8_t *data, size_t len) {
-    /**Todo: gestire i messaggi in arrivo
-     Da gestire: 
-      - On/Off Autoaim
-      - Comandi di movimento
-      - ¿ scambio tipo immagine (dimage, mimage) ?
-     */
-  }); 
-  
+  wsHandler.onMessage(wsMessageHandler);
+
+
 //// Precalcolo gli header per i tipi di messaggio del websocket   ////
 memcpy(wsTelemetryHeader, wsMsgHeader, sizeof(wsMsgHeader));
 memcpy(wsTelemetryHeader + sizeof(wsMsgHeader), &wsMsgTypeTelemetry, sizeof(wsMsgTypeTelemetry));
@@ -394,13 +427,23 @@ void loop() {
     Serial.println("WARNING: Not a lot of contiguous free heap, skipping ws broadcast");
   }else{
     if(ws.count() > 0){ // solo se c'è almeno un client connesso
-      static short cnvrtImg[IMG_W * IMG_H + (sizeof(wsFrameHeader) + sizeof(short) - 1) / sizeof(short) + 1]; // immagine convertita + header (allineato a short) + frame type (short)
-      calcFixedFrame(frame, cnvrtImg + (sizeof(wsFrameHeader) + sizeof(short) - 1) / sizeof(short) + 1); // convert the frame to fixed point format
+      static short cnvrtImg[IMG_W * IMG_H + WS_FRAME_HEADER_SHORTS + 1]; // header (allineato a short) + frame type (short) + immagine convertita
+      static byte mapImg[IMG_W * IMG_H + 2 + (WS_FRAME_HEADER_SHORTS + 1)*sizeof(short)]; // header (allineato a short) + frame type (short) + 2 byte treshold + mappa
+      if(!sendMap){
+        //frame termico
+        calcFixedFrame(frame, cnvrtImg + WS_FRAME_HEADER_SHORTS + 1); // convert the frame to fixed point format
 
-      //esempio(solo frame termico):
-      memcpy(cnvrtImg, wsFrameHeader, sizeof(wsFrameHeader)); // copia l'header all'inizio del buffer
-      cnvrtImg[(sizeof(wsFrameHeader) + sizeof(short) - 1) / sizeof(short)] = (short)1; // copia il tipo di messaggio subito dopo l'header, allineato a short: 1 = frame termico, 2 = mappa pixel
-      ws.binaryAll((uint8_t*)cnvrtImg, sizeof(cnvrtImg));  //broadcast the frame to all connected clients
+        memcpy(cnvrtImg, wsFrameHeader, sizeof(wsFrameHeader)); // copia l'header all'inizio del buffer
+        cnvrtImg[WS_FRAME_HEADER_SHORTS] = (short)1; // copia il tipo di messaggio subito dopo l'header, allineato a short: 1 = frame termico, 2 = mappa pixel
+        ws.binaryAll((uint8_t*)cnvrtImg, sizeof(cnvrtImg));  //broadcast the frame to all connected clients
+      }else{
+        // mappa
+        calcMapFrame(frame, mapImg + (WS_FRAME_HEADER_SHORTS + 1)*sizeof(short), background_treshold+FIXED_TRESHOLD_OFFSET); // mappa stato pixel
+
+        memcpy(mapImg, wsFrameHeader, sizeof(wsFrameHeader)); // copia l'header all'inizio del buffer
+        *((short*)&mapImg[WS_FRAME_HEADER_SHORTS*2]) = (short)2; // copia il tipo di messaggio subito dopo l'header, allineato a short: 1 = frame termico, 2 = mappa pixel
+        ws.binaryAll((uint8_t*)mapImg, sizeof(mapImg));  //broadcast the map to all connected clients
+      }
     }
   }
 
