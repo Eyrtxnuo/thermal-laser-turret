@@ -231,8 +231,27 @@ void setup() {
 
   /// Wireless SETUP /////////////
   ESPNOW_onDataReceived([](const esp_now_recv_info_t *recv_info, const uint8_t *incomingData, int len) {
-      Serial.println("[ESP-NOW] Data received"); // gestire i dati in arrivo da espnow (TODO)
-      // TODO
+      // gestire i dati in arrivo da espnow (TODO)
+      if (len != sizeof(espnow_message)) {
+        Serial.println("[ESP-NOW] Received data size mismatch!");
+        return;
+      }
+        espnow_message* msg = (espnow_message*)incomingData; // Attenzione: incomingData è il buffer passato dal driver espnow, potrebbe non essere valido dopo l'uscita da questa funzione.
+        Serial.printf("[ESP-NOW] Message received, type: %hhx \n", msg->cmdType);
+        switch(msg->cmdType){
+          case 1: 
+            sendCmdAim(msg->movement);
+            Serial.printf("Movement: %hhx \n", msg->movement);
+            break;
+          case 2: 
+            Serial.printf("[ESP-NOW] Start fire? : %B \n", msg->fire);
+            //TODO (quando sparare sarà implementato)
+            break;            
+          case 3: 
+            Serial.printf("Autoaim?: %B \n", msg->autoaim);
+            autoaim = msg->autoaim;
+            break;
+        }
   });
   setupWireless();
   ////////////////////////////////
