@@ -255,7 +255,7 @@ const char *html PROGMEM = R"rawliteral(
 			let msgType = int8Array[1];
 			switch (msgType) {
 				case 1:
-					updateFrame(new Int16Array(data, 4), new Int16Array(data, 2, 1)[0]); // skip header bytes + type short
+					updateFrame(data.slice(4), new Int16Array(data, 2, 1)[0]); // skip header bytes + type short
 					break;
 				case 2:
 					updateTelemetry(new TextDecoder().decode(data.slice(2))); // rimuovi header e tipo
@@ -266,10 +266,13 @@ const char *html PROGMEM = R"rawliteral(
 		function updateFrame(frameBuffer, frameType) {
 			switch (frameType) {
 				case 1: // thermal image
+				
+					const int16Array = new Int16Array(frameBuffer);
 					const vals = [];
-					for (let i = 0; i < frameBuffer.length; i++) {
-						vals[i] = (frameBuffer[i] + 19457) / 128.0; // da short storto a float (offset 19457 e 7 bit decimali)
+					for (let i = 0; i < int16Array.length; i++) {
+						vals[i] = (int16Array[i] + 19457) / 128.0; // da short storto a float (offset 19457 e 7 bit decimali)
 					}
+
 					if (vals.length === 0) throw new Error('No data');
 					let max = -Infinity, min = Infinity, maxIndex = 0;
 					for (let i = 0; i < vals.length; i++) { const v = vals[i]; if (v > max) { max = v; maxIndex = i; } if (v < min) min = v; }
