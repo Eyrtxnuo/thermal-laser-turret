@@ -18,9 +18,9 @@ Vengono sfruttate le funzionalità di FreeRTOS per avere più task in esecuzione
  - void loop(): il loop default è usato per la lettura dei frame dalla termocamera e l'elaborazione dell'immagine per la mira (e per avviare i task del buzzer).
  - effetti buzzer*: il task viene avviato dal loop ogni volta che serve un effetto di sparo (solo se non sta già andando) e termina quando l'effetto finisce
  - WebServer: il server http ESPAsyncWebServer attiva un task per gestire le richieste senza dover aspettare i delay della termocamera e non interferire con i timing del loop.
- - ElegantOTA loop: un task aggiuntivo è necessario per il loop di ElegantOTA: l'interfaccia web è integrata nel server web, ma il sistema di reboot richiere un polling per capire se è necessario riavviare. Il task viene eseguito una volta al secondo.
+ - ElegantOTA loop: un task aggiuntivo è necessario per il loop di ElegantOTA: l'interfaccia web è integrata nel server web, ma il sistema di reboot richiede un polling per capire se è necessario riavviare. Il task viene eseguito una volta al secondo con bassa priorità.
 
-La configurazione del wifi (STA e AP) è configurabile tramite creazione del file environment.h, un esesmpio del file è environment.h.example.
+La configurazione del wifi (STA, AP e ESPNOW) è configurabile tramite creazione del file environment.h, un esesmpio del file è environment.h.example.
 
 ### ElegantOTA_modded
 Un'implementazione modificata del progetto open source [ElegantOTA](https://github.com/ayushsharma82/ElegantOTA)(v3.1.7).

@@ -1,3 +1,4 @@
+#include "esp32-hal-rgb-led.h"
 #include "neopixel.h"
 
 inline int _ctoo(unsigned char c, int b){//calcola valore corretto in base alla luminosità
@@ -9,6 +10,6 @@ inline int ctoo(unsigned char c){//wrapper
 
 
 void setNEOColor(unsigned char r,unsigned char g,unsigned char b){
-  neopixelWrite(RGB_BUILTIN,ctoo(r),ctoo(g),ctoo(b));
+  rgbLedWrite(RGB_BUILTIN,ctoo(r),ctoo(g),ctoo(b));
 }
 
