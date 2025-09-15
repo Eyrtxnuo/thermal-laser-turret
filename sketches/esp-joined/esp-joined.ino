@@ -175,7 +175,7 @@ void wsMessageHandler(AsyncWebSocket *server, AsyncWebSocketClient *client, cons
       if (data[2] == 1) {
         autoaim = true;
         Serial.println("[AA] Enabled (WS)");
-      } else if (data[2] == '0') {
+      } else if (data[2] == 0) {
         autoaim = false;
         Serial.println("[AA] Disabled (WS)");
       } //valori non validi sono ignorati

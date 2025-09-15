@@ -18958,7 +18958,7 @@
 			)
 		)
 	)
-	(gr_text "Laser Turret controller board\nREV 0, Date 29/07.\nmattia.bossi@studenti.unimi.it"
+	(gr_text "Laser Turret controller board\nREV 1, Date 01/09/25.\nmattia.bossi@studenti.unimi.it"
 		(at 158.5 88.5 0)
 		(layer "F.SilkS")
 		(uuid "af77495c-56a4-45fd-8f15-ad67a972a677")

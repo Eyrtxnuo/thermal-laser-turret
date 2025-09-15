@@ -266,7 +266,7 @@ const char *html PROGMEM = R"rawliteral(
 		function updateFrame(frameBuffer, frameType) {
 			switch (frameType) {
 				case 1: // thermal image
-				
+
 					const int16Array = new Int16Array(frameBuffer);
 					const vals = [];
 					for (let i = 0; i < int16Array.length; i++) {
@@ -455,10 +455,15 @@ const char *html PROGMEM = R"rawliteral(
 
 		swAim.addEventListener("change", (event) => {
 			const isChecked = event.target.checked;
-			fetch("/aim", {
-				method: "POST",
-				body: isChecked ? "ON" : "OFF"
-			}).catch(console.error);
+			if (ws.readyState == WebSocket.OPEN) {
+				ws.send(byteToUint8Array([0x7f, 0x01, isChecked ? 1 : 0])); // invia messaggio di cambio stato tramite WebSocket (0x01 = type autoaim, payload  0/1 = off/on)
+			} else {
+				console.warn("WebSocket not connected, sending aim state via HTTP request");
+				fetch("/aim", { // fallback con POST HTTP
+					method: "POST",
+					body: isChecked ? "ON" : "OFF"
+				}).catch(console.error);
+			}
 		});
 
 		const scaleFactor = canvas.width / canvas.clientWidth;
@@ -498,7 +503,7 @@ const char *html PROGMEM = R"rawliteral(
 			// Al click, cambio pagina (thermal <-> class map)
 			tempLabel.style.opacity = '0';// nascondi label al click (viene rimostrata quando serve nella pagina termica)
 			canvasPage = 1 + (canvasPage) % 2; // toggle 1-2
-			ws.send(byteToUint8Array([0x7f,0x03,canvasPage])); // invia messaggio di cambio pagina tramite WebSocket
+			ws.send(byteToUint8Array([0x7f, 0x03, canvasPage])); // invia messaggio di cambio pagina tramite WebSocket
 			ctx.clearRect(0, 0, canvas.width, canvas.height); // svuota il canvas per avere un feedback immediato prima della ricezione del nuovo frame
 		});
 
