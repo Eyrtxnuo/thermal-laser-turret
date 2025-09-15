@@ -190,7 +190,8 @@ const char *html PROGMEM = R"rawliteral(
 
 
 		//My code
-		let ws = new WebSocket(`ws://${location.host}/ws`); // WebSocket
+		let ws;
+		wsReconnect();
 
 
 		let canvasPage = 1; // thermalheatmap = 1, pixel class map = 2
@@ -235,33 +236,7 @@ const char *html PROGMEM = R"rawliteral(
 
 		let lastFrameTs = performance.now();
 
-		ws.onmessage = async (event) => {
-			let data = event.data;
-			if (!(data instanceof Blob)) {
-				console.error('Received non-binary message');
-				return; // se non è un messaggio binario, ignoro
-			}
-			if (data.size < 3) {
-				console.error('Received too small binary message');
-				return; // ignora messaggi troppo piccoli (<3 byte, header + type + almeno 1 byte di payload)
-			}
-			// Convert the Blob to an ArrayBuffer
-			data = await data.arrayBuffer();
-			let int8Array = new Uint8Array(data, 0, 2);
-			if (int8Array[0] !== 0x7f) {
-				console.error('Received message with invalid header');
-				return; // ignore invalid header
-			}
-			let msgType = int8Array[1];
-			switch (msgType) {
-				case 1:
-					updateFrame(data.slice(4), new Int16Array(data, 2, 1)[0]); // skip header bytes + type short
-					break;
-				case 2:
-					updateTelemetry(new TextDecoder().decode(data.slice(2))); // rimuovi header e tipo
-					break;
-			}
-		};
+		
 
 		function updateFrame(frameBuffer, frameType) {
 			switch (frameType) {
@@ -500,6 +475,11 @@ const char *html PROGMEM = R"rawliteral(
 			tempLabel.style.opacity = '0';
 		});
 		canvas.addEventListener('click', (event) => {
+			if (ws.readyState !== WebSocket.OPEN && ws.readyState !== WebSocket.CONNECTING) { // se non è connesso, tenta di riconnettersi al WebSocket
+				console.log("Reconnecting WebSocket...");
+				wsReconnect();
+			}
+
 			// Al click, cambio pagina (thermal <-> class map)
 			tempLabel.style.opacity = '0';// nascondi label al click (viene rimostrata quando serve nella pagina termica)
 			canvasPage = 1 + (canvasPage) % 2; // toggle 1-2
@@ -573,6 +553,74 @@ const char *html PROGMEM = R"rawliteral(
 				uint8Array[i] = byteArray[i];
 			}
 			return uint8Array;
+		}
+
+		///// Gestione WebSocket /////
+
+		let connFailedCount = 0;//se fallisce 3 volte senza mai connettersi, smette di tentare
+
+
+		function wsReconnect() {
+			ws = new WebSocket(`ws://${location.host}/ws`); // tenta di riconnettersi
+			ws.onopen = () => {
+				console.log("WebSocket connected");
+				canvas.style.borderColor = ""; // colore default
+				statusText.textContent = "Status: WS connected";
+				connFailedCount = 0;
+			};
+			ws.onclose = () => {
+				console.log("WebSocket disconnected");
+				canvas.style.borderColor = "#830000"; // cambia colore bordo a rosso scuro
+				statusText.textContent = "Status: WS disconnected";
+				fpsText.textContent = "FPS: --";
+				connFailedCount++;
+				setTimeout(() => {
+					if (ws.readyState !== WebSocket.OPEN && ws.readyState !== WebSocket.CONNECTING && connFailedCount < 2) {
+						console.log("Reconnecting WebSocket...");
+						wsReconnect();
+					}
+				}, 3000); // tenta di riconnettersi dopo 3 secondi
+			};
+			ws.onerror = (error) => {
+				connFailedCount++;
+				console.error("WebSocket error:", error);
+				canvas.style.borderColor = "#830000"; // cambia colore bordo a rosso scuro
+				statusText.textContent = "Status: WS disconnected";
+				fpsText.textContent = "FPS: --";
+				setTimeout(() => {
+					if (ws.readyState !== WebSocket.OPEN && ws.readyState !== WebSocket.CONNECTING && connFailedCount < 2) {
+						console.log("Reconnecting WebSocket...");
+						wsReconnect();
+					}
+				}, 3000); // tenta di riconnettersi dopo 3 secondi
+			}		
+			ws.onmessage = async (event) => {
+				let data = event.data;
+				if (!(data instanceof Blob)) {
+					console.error('Received non-binary message');
+					return; // se non è un messaggio binario, ignoro
+				}
+				if (data.size < 3) {
+					console.error('Received too small binary message');
+					return; // ignora messaggi troppo piccoli (<3 byte, header + type + almeno 1 byte di payload)
+				}
+				// Convert the Blob to an ArrayBuffer
+				data = await data.arrayBuffer();
+				let int8Array = new Uint8Array(data, 0, 2);
+				if (int8Array[0] !== 0x7f) {
+					console.error('Received message with invalid header');
+					return; // ignore invalid header
+				}
+				let msgType = int8Array[1];
+				switch (msgType) {
+					case 1:
+						updateFrame(data.slice(4), new Int16Array(data, 2, 1)[0]); // skip header bytes + type short
+						break;
+					case 2:
+						updateTelemetry(new TextDecoder().decode(data.slice(2))); // rimuovi header e tipo
+						break;
+				}
+			};
 		}
 	</script>
 </body>
