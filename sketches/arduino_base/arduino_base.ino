@@ -68,9 +68,9 @@ void loop() {
         target_base = DEFAULT_HORIZONTAL;  //reset to default
         break;
       default:
-        int norm = hor - 3;
-        if (norm <= 0) norm--;            //changed from 1,2,3,4,5,6 to -3,-2,-1,1,2,3
-        target_base -= norm * HOR_SPEED;  //inverted, idkw
+        int norm = hor;
+        if (norm > 3) norm=-norm+3;            //da 1,2,3,4,5,6 a 1,2,3,-1,-2,-3
+        target_base = step_base + norm * HOR_SPEED;   //aggiungi valore (da posizione corrente, non target)
     }
     switch (ver) {  // 0 and 7 are reserved
       case 0:
@@ -79,9 +79,9 @@ void loop() {
         target_shoulder = DEFAULT_VERTICAL;  //reset to default
         break;
       default:
-        int norm = ver - 3;
-        if (norm <= 0) norm--;  //changed from 1,2,3,4,5,6 to -3,-2,-1,1,2,3
-        target_shoulder += norm * VER_SPEED;
+        int norm = ver;
+        if (norm > 3) norm=-norm+3;            //da 1,2,3,4,5,6 a 1,2,3,-1,-2,-3
+        target_shoulder = step_shoulder - norm * VER_SPEED;   // invertito asse Y.
     }
 
     ////////VALUE CLAMPING////////////

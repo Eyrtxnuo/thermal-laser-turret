@@ -49,8 +49,9 @@ static uint8_t wsTelemetryHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeTelemetry
 #define WS_FRAME_HEADER_SHORTS (WS_FRAME_HEADER_SIZE + sizeof(short) - 1) / sizeof(short) // calocolo il numero di short necessari per contenere l'header (allineato a short)
 
 
-bool autoaim = true; // se true, l'autoaim è attivo
-bool sendMap = false; // se true invia mimage, altrimenti dimage
+volatile bool autoaim = true; // se true, l'autoaim è attivo
+volatile bool firing = false; // se true, spara.
+volatile bool sendMap = false; // se true invia mimage, altrimenti dimage
 
 float background_treshold; //treshold calcolato di 70° percentile dei pixel (media temporale dei percentili dei frame).
 
@@ -119,7 +120,7 @@ void playRandomBlaster() {
     vTaskDelay(8 / portTICK_PERIOD_MS);  //8ms per 25 steps
   }
   ledcWriteTone(BUZZER_PIN, 0);
-  ledcWrite(BUZZER_PIN, 40);
+  //ledcWrite(BUZZER_PIN, 40);// quando è frquenza 0, ledcWrite setta a una frequenza di default.
 }
 
 void fire() {
@@ -128,12 +129,14 @@ void fire() {
 
 TaskHandle_t FireSFXHandle = NULL;
 void fireTask(void *param) {
-  fire();
-
-  digitalWrite(LASER_PIN, LOW);  // laser off
-  TaskHandle_t *handle = (TaskHandle_t *)param;
-  *handle = NULL;  //cancella il proprio handle (possibile race condition?? {TODO})
-  vTaskDelete(NULL);
+  while (true) {
+    if (firing) {
+      digitalWrite(LASER_PIN, HIGH);  // laser on
+      fire();
+      digitalWrite(LASER_PIN, LOW);  // laser off
+    }
+    vTaskDelay(50 / portTICK_PERIOD_MS);  //controlla ogni 50ms
+  }
 }
 
 void elegantOTALoop(void *param) {//task e non loop() per rendere indipendente il loop OTA dal loop principale (non gira se MLX non risponde)
@@ -366,13 +369,25 @@ memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFra
     NULL,
     0,               // priorità (0 = idle, 1 = bassa, 2+ = alta)
     NULL);
-    xTaskCreate(
+
+  xTaskCreate(
     websocketTelemetryDistribution,   // funzione
     "WebSocketTelemetry",             // nome
     4096,                             // stack size (calcolare meglio se serve più o meno)
     NULL,
     0,                                // priorità (0 = idle, 1 = bassa, 2+ = alta)
-    NULL);
+    NULL);                            // handle opzionale
+
+  
+  xTaskCreate(
+    fireTask,        // funzione
+    "PlaySFX",  // nome
+    2048,            // stack size (basso, non ci sono chiamate di funzione)
+    NULL,  // parametri (NULL)
+    2,               // priorità (0 = idle, 1 = bassa, 2+ = alta)
+    NULL   // handle opzionale
+  );
+  
 #ifdef RGB_BUILTIN
   setNEOColor(221, 0, 255);  // led viola: web server e wifi attivi
 #else
@@ -414,6 +429,7 @@ memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFra
 }
 
 
+
 void loop() {
   
   if (mlx.getFrame(frame) != 0) {
@@ -425,7 +441,7 @@ void loop() {
 
   ////////FRAME ELABORATION//////////
 
-    
+  firing = false;
   applyBlur(frame, blurred);
   background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*frameTreshold(frame));
   if(autoaim){
@@ -433,8 +449,13 @@ void loop() {
     if (point.temp > background_treshold+FIXED_TRESHOLD_OFFSET) {  // spara solo se il punto più caldo è sopra il treshold di un certo margine(evitare di sparare all'impazzata se non c'è un target)
       auto ofs = calcOffsets(point); // calcola movimenti da effettuare
       sendCmdAim(offsetToMsg(ofs)); // trasforma in messaggio e invia
+
+      if(point.x > 6 && point.x < IMG_W-6 && point.y > 6 && point.y < IMG_H-6){ // se il punto è al centro, spara
+        firing = true;
+      }
     }
   }
+  
   ////////////////////////////////////
 
   //////// WEBSOCKET FRAME DELIVERY //////////
@@ -463,16 +484,4 @@ void loop() {
   }
   ///////////////////////////////////////////
 
-  //TODO: spari 
-  // //audio LAGS WHEN WEB STREAMING
-  // if (FireSFXHandle == NULL) {  //spara solo se l'ultimo effetto sonoro è finito
-  //   xTaskCreate(
-  //     fireTask,        // funzione
-  //     "PlaySFX",  // nome
-  //     2048,            // stack size
-  //     &FireSFXHandle,  // passo l'handle così viene settato a null prima di cancellare la task
-  //     2,               // priorità (0 = idle, 1 = bassa, 2+ = alta)
-  //     &FireSFXHandle   // handle opzionale
-  //   );
-  // }
 }
