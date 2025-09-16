@@ -28,7 +28,7 @@ inline int _mymap(double s, double a1, double a2, double b1, double b2) {
 movement calcOffsets(tempP max) {
   movement m;
   m.hor = _mymap(max.x, 0, IMG_W - 1, -3, 3);
-  m.ver = _mymap(max.y, IMG_H - 1, 0, -3, 3);  // invertito perchè righe in alto (y bassi) devono alzare la mira (output positivi).
+  m.ver = _mymap(max.y, 0, IMG_H - 1, -3, 3); 
   return m;
 }
 
@@ -111,7 +111,7 @@ void calcMapFrame(float* frame, byte* map, float treshold){
 float frameTreshold(float* frame) {
   static float w_mediana[IMG_W * IMG_H];  // spazio memoria di lavoro per la mediana, (non usare la mediana in più thread, o cambiare e usare malloc/free)
   memcpy(w_mediana, frame, sizeof(float) * IMG_W * IMG_H); //copia in area di lavoro, il calcolo fa un riordinamento parziale.
-  return kthSmallest(w_mediana, 0, (IMG_W * IMG_H) -1, ((IMG_W * IMG_H) * 0.7) + 1); // calcola la mediana (k-esimo elemento più piccolo, k = 70% dell'array)
+  return kthSmallest(w_mediana, 0, (IMG_W * IMG_H) -1, ((IMG_W * IMG_H) * 0.6) + 1); // calcola la mediana (k-esimo elemento più piccolo, k = 60% dell'array)
 }
 
 

@@ -84,17 +84,23 @@ String telemetryString(){ // formato: temp;wifiStatus;aimStatus;heapUsed;resetRe
 void btnHandler(int x, int y) { // handler dei bottoni web, x e y da 0 a 6, non -3 a 3 (0 = -3, 3 = 0, 6 = +3)
   if (x > 6) x = 6;
   if (x < 0) x = 0;
+  x = 6 - x; //inversione asse orizzontale (0 a sinistra, 6 a destra)
   if (x == 3) {
     x = 0;
   } else if (x < 3) {
-    x++;
+    x = 6 - x;
+  }else{
+    x -= 3;
   }
   if (y > 6) y = 6;
   if (y < 0) y = 0;
+  y = 6 - y; //inversione asse verticale (0 in alto, 6 in basso)
   if (y == 3) {
     y = 0;
   } else if (y < 3) {
-    y++;
+    y = 6 - y;
+  }else{
+    y -= 3;
   }
   /** binary format :
       0   0   y   y   y   x   x   x
@@ -442,7 +448,7 @@ void loop() {
   ////////FRAME ELABORATION//////////
 
   firing = false;
-  applyBlur(frame, blurred);
+  //applyBlur(frame, blurred);
   background_treshold = ((1 - 0.08)*background_treshold)  + (0.08*frameTreshold(frame));
   if(autoaim){
     auto point = getMaxPoint(frame);//target
