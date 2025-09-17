@@ -42,7 +42,7 @@ char offsetToMsg(movement m) {
     m.ver = 3 - m.ver;  //anche qui
   }
   c |= (m.hor & 7);          // trasponi primi 3 bit da hor a c.  7 -> 00000111
-  c |= ((m.ver << 3) & 56);  //  primi 3 bit da hor in 6°,5°,4° bit in c.
+  c |= ((-m.ver << 3) & 56);  //  primi 3 bit da hor in 6°,5°,4° bit in c.
   return c;                  //c: 00xxxyyy;  checksum calcolato all'invio.
 }
 

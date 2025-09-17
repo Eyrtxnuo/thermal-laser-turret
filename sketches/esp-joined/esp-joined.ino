@@ -74,6 +74,8 @@ char applyChecksum(char msg) {
 }
 
 void sendCmdAim(char msg) {
+  if(msg == 0) return; // messaggio nullo, non inviare.
+  Serial1.flush();
   Serial1.print(applyChecksum(msg)); // invio il comando con checksum sulla seriale1 (ad Arduino)
 }
 
@@ -390,7 +392,7 @@ memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFra
     "PlaySFX",  // nome
     2048,            // stack size (basso, non ci sono chiamate di funzione)
     NULL,  // parametri (NULL)
-    2,               // priorità (0 = idle, 1 = bassa, 2+ = alta)
+    1,               // priorità (0 = idle, 1 = bassa, 2+ = alta)
     NULL   // handle opzionale
   );
   
@@ -435,7 +437,7 @@ memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFra
 }
 
 
-
+int fc = 0;
 void loop() {
   
   if (mlx.getFrame(frame) != 0) {
@@ -454,6 +456,7 @@ void loop() {
     auto point = getMaxPoint(frame);//target
     if (point.temp > background_treshold+FIXED_TRESHOLD_OFFSET) {  // spara solo se il punto più caldo è sopra il treshold di un certo margine(evitare di sparare all'impazzata se non c'è un target)
       auto ofs = calcOffsets(point); // calcola movimenti da effettuare
+      // if(fc++ % 2 == 0)
       sendCmdAim(offsetToMsg(ofs)); // trasforma in messaggio e invia
 
       if(point.x > 6 && point.x < IMG_W-6 && point.y > 6 && point.y < IMG_H-6){ // se il punto è al centro, spara
