@@ -11,7 +11,7 @@ typedef struct espnow_message {
     byte cmdType;
     union{
         byte movement; // type = 1 movimento
-        bool fire; // type = 2  stato spari
+        byte fire; // type = 2  stato spari
         bool autoaim; //type = 3 stato autoaim
     };
 } espnow_message;

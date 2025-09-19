@@ -51,6 +51,7 @@ static uint8_t wsTelemetryHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeTelemetry
 
 volatile bool autoaim = true; // se true, l'autoaim è attivo
 volatile bool firing = false; // se true, spara.
+volatile unsigned short enumeratedFiring = 0; // fa ancora n spari, se 0 verifica firing.
 volatile bool sendMap = false; // se true invia mimage, altrimenti dimage
 
 float background_treshold; //treshold calcolato di 70° percentile dei pixel (media temporale dei percentili dei frame).
@@ -138,11 +139,12 @@ void fire() {
 TaskHandle_t FireSFXHandle = NULL;
 void fireTask(void *param) {
   while (true) {
-    if (firing) {
+    if (enumeratedFiring-->0 || firing) {
       digitalWrite(LASER_PIN, HIGH);  // laser on
       fire();
       digitalWrite(LASER_PIN, LOW);  // laser off
     }
+    if(enumeratedFiring == (unsigned short)-1) enumeratedFiring = 0; // all'underflow riporta subito a zero.
     vTaskDelay(50 / portTICK_PERIOD_MS);  //controlla ogni 50ms
   }
 }
@@ -167,7 +169,7 @@ void websocketTelemetryDistribution(void *param) { // task e non loop() per rend
         Serial.println("Telemetry buffer overflow");// non dovrebbe mai succedere 256 byte sono esagerati (la stringa è +- 28 caratteri)
       }
     }
-    vTaskDelay(1500 / portTICK_PERIOD_MS);  //~500ms
+    vTaskDelay(1500 / portTICK_PERIOD_MS);  //~1500ms
   }
 }
 
@@ -256,7 +258,7 @@ void setup() {
             break;
           case 2: 
             Serial.printf("[ESP-NOW] Start fire? : %B \n", msg->fire);
-            //TODO (quando sparare sarà implementato)
+            enumeratedFiring = msg->fire;
             break;            
           case 3: 
             Serial.printf("Autoaim?: %B \n", msg->autoaim);
