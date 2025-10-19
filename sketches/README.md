@@ -27,3 +27,10 @@ Un'implementazione modificata del progetto open source [ElegantOTA](https://gith
 Usato per l'update dello script senza dover smontare il corpo della torretta. (non è possibile l'aggiornamento tramite usb perchè l'alimentazione tornerebbe nell'arduino, alimentando anche i servo e mandando in brownout la scheda per il sovraccarico della porta usb)
 Le modifiche sono aggiornamenti visivi, e l'aggiunta di un tasto di reboot.
 La cartella è una libreria per ArduinoIDE necessaria per la compilazione dello sketch esp_joined.
+
+
+### Telecomando
+In aggiunta c'è anche il codice per un telecomando wireless ESP-NOW nella cartella telecomando/
+Il telecomando è formato da ESP32 c3 e da un joystick 5D.
+All'avvio il telecomando disattiva la automira della torretta.
+Il telecomando puo: muovere la torretta, sparare, riattivare/disattivare la automira.
