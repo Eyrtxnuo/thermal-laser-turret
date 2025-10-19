@@ -1,3 +1,5 @@
+#include <Arduino.h>
+
 #if defined(USB_PID) && (USB_PID == 0x822B) 
 #pragma message "Compiling for ESP32-S3-Zero"
 #define ESPS3
@@ -7,6 +9,7 @@
 #define LED_BUILTIN 8
 #endif
 
+#include <WiFi.h>
 #include <Wire.h>
 #include <Adafruit_MLX90640.h>
 #include <ESPAsyncWebServer.h>
@@ -24,6 +27,7 @@
 #include "webpage.h"
 #include "aiming.h"
 #include "wlsetup.h"
+#include "logger.h"
 #ifdef ESPS3  // solo ESP32-S3 ha il neopixel
 #include "neopixel.h"
 #endif
@@ -166,7 +170,7 @@ void websocketTelemetryDistribution(void *param) { // task e non loop() per rend
         memcpy(telemetryBuf + sizeof(wsTelemetryHeader), tel.c_str(), tel.length()); // aggiungere header e stringa al buffer. (non serve sovrascrivere il resto del buffer, binaryAll usa la lunghezza specificata)
         ws.binaryAll(telemetryBuf, sizeof(wsTelemetryHeader) + tel.length());  // manda a tutti i client connessi
       } else {
-        Serial.println("Telemetry buffer overflow");// non dovrebbe mai succedere 256 byte sono esagerati (la stringa è +- 28 caratteri)
+        logger(LOG_WARN, "[WS] Telemetry buffer overflow");// non dovrebbe mai succedere 256 byte sono esagerati (la stringa è +- 28 caratteri)
       }
     }
     vTaskDelay(1500 / portTICK_PERIOD_MS);  //~1500ms
@@ -187,10 +191,10 @@ void wsMessageHandler(AsyncWebSocket *server, AsyncWebSocketClient *client, cons
     case 1: // autoaim
       if (data[2] == 1) {
         autoaim = true;
-        Serial.println("[AA] Enabled (WS)");
+        logger(LOG_INFO,"[AA] Enabled (WS)");
       } else if (data[2] == 0) {
         autoaim = false;
-        Serial.println("[AA] Disabled (WS)");
+        logger(LOG_INFO,"[AA] Disabled (WS)");
       } //valori non validi sono ignorati
       break;
     case 2: // movimento
@@ -236,7 +240,7 @@ void setup() {
 #endif
 
   } 
-  Serial.println("Begin!");
+  //logger(LOG_INFO,"Begin!");
 
 
   Serial1.begin(9600, SERIAL_8N1, RXD2, TXD2);  //Seriale che comunica con Arduino (Tx connesso, Rx non connesso)
@@ -246,22 +250,22 @@ void setup() {
   ESPNOW_onDataReceived([](const esp_now_recv_info_t *recv_info, const uint8_t *incomingData, int len) {
       // gestire i dati in arrivo da espnow (TODO)
       if (len != sizeof(espnow_message)) {
-        Serial.println("[ESP-NOW] Received data size mismatch!");
+        logger(LOG_WARN,"[ESP-NOW] Received data size mismatch!");
         return;
       }
         espnow_message* msg = (espnow_message*)incomingData; // Attenzione: incomingData è il buffer passato dal driver espnow, potrebbe non essere valido dopo l'uscita da questa funzione.
-        Serial.printf("[ESP-NOW] Message received, type: %hhx \n", msg->cmdType);
+        logger(LOG_INFO,"[ESP-NOW] Message received, type: " + String(msg->cmdType, HEX) + " \n");
         switch(msg->cmdType){
           case 1: 
             sendCmdAim(msg->movement);
-            Serial.printf("Movement: %hhx \n", msg->movement);
+            logger(LOG_DEBUG,"Movement: " + String(msg->movement) + " \n");
             break;
           case 2: 
-            Serial.printf("[ESP-NOW] Start fire? : %B \n", msg->fire);
+            logger(LOG_DEBUG,"[ESP-NOW] Start fire? : " + String(msg->fire) + " \n");
             enumeratedFiring = msg->fire;
             break;            
           case 3: 
-            Serial.printf("Autoaim?: %B \n", msg->autoaim);
+            logger(LOG_DEBUG,"Autoaim?: " + String(msg->autoaim) + " \n");
             autoaim = msg->autoaim;
             break;
         }
@@ -344,11 +348,11 @@ void setup() {
       body.trim();
       if (body.equalsIgnoreCase("ON")) {
         autoaim = true;
-        Serial.println("[AA] Enabled");
+        logger(LOG_INFO,"[AA] Enabled");
         request->send(200, "text/plain", "OK, autoaim enabled");
       }else if (body.equalsIgnoreCase("OFF")){
         autoaim = false;
-        Serial.println("[AA] Disabled");
+        logger(LOG_INFO,"[AA] Disabled");
         request->send(200, "text/plain", "OK, autoaim disabled");
       }else{
         request->send(200, "text/plain", "ERR, invalid value");
@@ -370,7 +374,7 @@ memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFra
   server.addHandler(&ws);     // registro gli handler per WebSocket
   ElegantOTA.begin(&server);  // Start ElegantOTA
   server.begin();             //Start server
-  Serial.println("HTTP server started");
+  logger(LOG_INFO,"HTTP server started");
 
   xTaskCreate(
     elegantOTALoop,  // funzione
@@ -411,7 +415,7 @@ memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFra
 
   if (!mlx.begin(0x33, &Wire)) {  // se non è possibile contattare la termocamera, non eseguire il loop.
     //Rimangono attivi il server web, il task elegantOTAloop, e le comunicazioni wifi/espnow.
-    Serial.println("MLX90640 not found! (loop() Stopped)");
+    logger(LOG_ERROR,"MLX90640 not found! (loop() Stopped)");
     vTaskDelete(NULL);  //elimina il setup() e ne blocca l'esecuzione, bloccando di conseguenza anche il loop()
     while (1) {delay(10);} // evita che ritardi o problemi strani continuino l'esecuzione (safety loop)
   }
@@ -420,10 +424,10 @@ memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFra
   mlx.setResolution(MLX90640_ADC_16BIT); // 16 bit ADC è stabile, 17 e 18 non li ho testati
   mlx.setRefreshRate(MLX90640_16_HZ); // è già tanto che va a 16Hz, 32 non ci provo neache
 
-  Serial.println("MLX90640 ready ✅");
+  logger(LOG_INFO,"MLX90640 ready ✅");
   
   if (mlx.getFrame(frame) != 0) {
-    Serial.println("Failed to get init frame.");
+    logger(LOG_WARN,"Failed to get init frame.");
     background_treshold = 27; //valore standard di inizio come fallback
     #ifdef RGB_BUILTIN
       setNEOColor(255, 255, 0);  //LED giallo, warning(possibile instabilità della cam).
@@ -443,11 +447,11 @@ int fc = 0;
 void loop() {
   
   if (mlx.getFrame(frame) != 0) {
-    Serial.println("Failed to get frame 😓");
+    logger(LOG_WARN,"Failed to get frame 😓");
     return;
   }
 
-  Serial.println("Frame");
+  logger(LOG_VERBOSE,"Frame");
 
   ////////FRAME ELABORATION//////////
 
@@ -471,7 +475,7 @@ void loop() {
 
   //////// WEBSOCKET FRAME DELIVERY //////////
   if(heap_caps_get_largest_free_block(0)<60000 ){ // se non c'è abbastanza heap contiguo, salta la trasmissione del frame (aspetta che qualcosa si liberi, cerca di evitare frammentazione sotto i 60000 byte)
-    Serial.println("WARNING: Not a lot of contiguous free heap, skipping ws broadcast");
+    logger(LOG_WARN, "Not a lot of contiguous free heap, skipping ws broadcast");
   }else{
     if(ws.count() > 0){ // solo se c'è almeno un client connesso
       static short cnvrtImg[IMG_W * IMG_H + WS_FRAME_HEADER_SHORTS + 1]; // header (allineato a short) + frame type (short) + immagine convertita

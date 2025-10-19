@@ -1,11 +1,11 @@
+#pragma once
 /**
  * Setup della parte Wireless della scheda.
  */
 
-#include <WiFi.h>
-#include <esp_wifi.h>
+#include <Arduino.h>
 #include <esp_now.h>
-#include "neopixel.h"
+
 
 typedef struct espnow_message {
     byte cmdType;

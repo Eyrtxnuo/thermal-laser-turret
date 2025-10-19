@@ -15,3 +15,5 @@
 #define STA_PASS "0123456789"
 
 #define ESPNOW_ENABLED 0  //1 per abilitare il supporto alle comunicazioni ESPNOW (AP+STA+ESPNOW funziona, ma non consigliato).
+
+#define ESPNOW_LOG_RECEIVER 0x72,0xE3,0x14,0xCE,0x90,0x82 //mac address del dispositivo che riceve i log via ESP-NOW (Solo se ESPNOW_ENABLED è abilitato)

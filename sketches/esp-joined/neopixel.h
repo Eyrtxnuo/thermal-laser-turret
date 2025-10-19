@@ -1,3 +1,4 @@
+#pragma once
 /**
 File wrapper per la gestione del neopixel onboard.
 

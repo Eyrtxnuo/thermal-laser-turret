@@ -1,3 +1,4 @@
+#pragma once
 /**
   Struct e funzioni per l'elaborazione dell'immagine e la mira.
 */
