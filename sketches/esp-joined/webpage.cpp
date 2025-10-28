@@ -1,6 +1,6 @@
 #include "webpage.h"
 /**
-  La pagina web è in un file a parte per evitare confusione nel codice.
+  Le pagine web sono in un file a parte per evitare confusione nel codice.
  */
 // HTML home page
 const char *html PROGMEM = R"rawliteral(
@@ -10,105 +10,11 @@ const char *html PROGMEM = R"rawliteral(
 <head>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<title>6x6 Button Matrix</title>
+	<title>Laser turret - HOME</title>
 	<!-- Bootstrap CSS -->
 	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
 		integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-	<style>
-		body {
-			min-height: 100vh;
-			padding-top: 56px;
-			/* navbar height */
-			background: #0d1117;
-			/* dark theme */
-			color: #f8f9fa;
-			font-family: system-ui, Arial, sans-serif;
-		}
-
-		.main-wrapper {
-			min-height: calc(100vh - 56px);
-		}
-
-		#thermalCanvas {
-			/* Increased ~35% from 320x240 to 432x324 */
-			width: 432px;
-			height: 324px;
-			image-rendering: pixelated;
-			border: 2px solid #444;
-			border-radius: 6px;
-			background: #000;
-			box-shadow: 0 0 12px rgba(0, 0, 0, .6);
-			cursor: crosshair;
-			/* Non so perchè non serve altro codice, ma trasform cambia anche l'output di offsetX
-			(offsetX ritorna le coordinate come se non fosse invertito? le coordinate sono basate sull'oggetto, prima della trasformazione?) */
-			transform: scaleX(-1);
-		}
-
-		.stream-wrapper {
-			position: relative;
-		}
-
-		.overlay-status {
-			top: 0;
-			left: 50%;
-			display: flex;
-			gap: .8rem;
-			user-select: none;
-			-webkit-user-select: none;
-			/* Safari fa il diverso e non supporta user-select 😡 */
-			transition: opacity .2s ease-in-out;
-			padding: .5rem;
-			justify-content: center;
-			flex-wrap: nowrap;
-			align-items: center;
-		}
-
-		/* .overlay-status:hover {
-			opacity: 0;
-		} */
-
-		.grid {
-			display: grid;
-			grid-template-columns: repeat(7, 1fr);
-			grid-template-rows: repeat(7, 70px);
-			gap: 6px;
-			margin: 1rem 0 1.25rem;
-			width: calc(70px * 7 + 6px * 6);
-			max-width: calc(100vw - 2em);
-		}
-
-		.grid button {
-			font-size: 13px;
-			padding: .5rem .25rem;
-			border-radius: 6px;
-			border: 1px solid #30363d;
-			background: linear-gradient(#1f242b, #161b22);
-			color: #e6edf3;
-			transition: .15s;
-		}
-
-		.grid button:hover {
-			background: #0d1117;
-			box-shadow: 0 0 12px rgba(0, 0, 0, .6);
-			transform: translateY(-2px);
-		}
-
-		.action-bar button {
-			min-width: 140px;
-			border-color: #30363d;
-		}
-
-		.status-badge {
-			font-variant-numeric: tabular-nums;
-		}
-
-		input.form-check-input[type=checkbox].switch-undefined {
-			background-position: center;
-			background-color: #676767;
-			border-color: #989898;
-			transition: 0.3s;
-		}
-	</style>
+	<link rel="stylesheet" href="style.css" />
 </head>
 
 <body class="d-flex flex-column" data-bs-theme="dark">
@@ -642,6 +548,213 @@ function byteToUint8Array(byteArray) { // converte array di byte in Uint8Array (
 }
 )rawliteral";
 
+const char *csspage PROGMEM = R"rawliteral(
+body {
+    min-height: 100vh;
+    padding-top: 56px;
+    /* navbar height */
+    background: #0d1117;
+    /* dark theme */
+    color: #f8f9fa;
+    font-family: system-ui, Arial, sans-serif;
+}
+
+.main-wrapper {
+    min-height: calc(100vh - 56px);
+}
+
+#thermalCanvas {
+    /* Increased ~35% from 320x240 to 432x324 */
+    width: 432px;
+    height: 324px;
+    image-rendering: pixelated;
+    border: 2px solid #444;
+    border-radius: 6px;
+    background: #000;
+    box-shadow: 0 0 12px rgba(0, 0, 0, .6);
+    cursor: crosshair;
+    /* Non so perchè non serve altro codice, ma trasform cambia anche l'output di offsetX
+    (offsetX ritorna le coordinate come se non fosse invertito? le coordinate sono basate sull'oggetto, prima della trasformazione?) */
+    transform: scaleX(-1);
+}
+
+.stream-wrapper {
+    position: relative;
+}
+
+.overlay-status {
+    top: 0;
+    left: 50%;
+    display: flex;
+    gap: .8rem;
+    user-select: none;
+    -webkit-user-select: none;
+    /* Safari fa il diverso e non supporta user-select 😡 */
+    transition: opacity .2s ease-in-out;
+    padding: .5rem;
+    justify-content: center;
+    flex-wrap: nowrap;
+    align-items: center;
+}
+
+/* .overlay-status:hover {
+    opacity: 0;
+} */
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    grid-template-rows: repeat(7, 70px);
+    gap: 6px;
+    margin: 1rem 0 1.25rem;
+    width: calc(70px * 7 + 6px * 6);
+    max-width: calc(100vw - 2em);
+}
+
+.grid button {
+    font-size: 13px;
+    padding: .5rem .25rem;
+    border-radius: 6px;
+    border: 1px solid #30363d;
+    background: linear-gradient(#1f242b, #161b22);
+    color: #e6edf3;
+    transition: .15s;
+}
+
+.grid button:hover {
+    background: #0d1117;
+    box-shadow: 0 0 12px rgba(0, 0, 0, .6);
+    transform: translateY(-2px);
+}
+
+.action-bar button {
+    min-width: 140px;
+    border-color: #30363d;
+}
+
+.status-badge {
+    font-variant-numeric: tabular-nums;
+}
+
+input.form-check-input[type=checkbox].switch-undefined {
+    background-position: center;
+    background-color: #676767;
+    border-color: #989898;
+    transition: 0.3s;
+}
+
+span a {
+    color: inherit;
+    /* blue colors for links too */
+    text-decoration: inherit;
+    /* no underline */
+}
+
+.msgVerbose {
+    color: #8b949e;
+}
+
+.msgDebug {
+    color: #c9d1d9;
+}
+
+.msgInfo {
+    color: #79c0ff;
+}
+
+.msgWarn {
+    color: #ffab70;
+}
+
+.msgError {
+    color: #ff7b72;
+}
+
+#settingsContainer {
+    user-select: none;
+    -webkit-user-select: none;
+    /* Safari fa il diverso e non supporta user-select 😡 */
+    position: sticky;
+    width: 0;
+    height: 0;
+    /* set height */
+    top: 0;
+    /* stick to the top */
+    right: 0;
+    /* align to right edge */
+    margin-left: auto;
+    /* push it to the right if it's inline-block */
+    display: block;
+    /* ensures margin-left:auto works */
+    border: none;
+    overflow: visible;
+}
+
+.settingsPanel {
+    position: relative;
+    width: 180px;
+    right: 180px;
+    /* background: blue; */
+    display: none;
+    padding: 1em;
+    cursor: default;
+    z-index: 10;
+    border: 2px solid#51575e !important;
+}
+
+.settingsBtnHB {
+    position: relative;
+    top: 0;
+    right: 50px;
+    width: 50px;
+    height: 50px;
+    /* background: red; */
+    z-index: 10;
+    font-size: 40px;
+}
+
+.settingsBtnHB:hover+.settingsPanel,
+.settingsPanel:hover {
+    display: block;
+    opacity: 100%;
+}
+
+
+.settingsBtnHB:hover {
+    width: 90px;
+    right: 90px;
+}
+
+
+.settingsBtn {
+    position: absolute;
+    width: 50px;
+    height: 50px;
+    right: 0;
+    z-index: 11;
+
+    font-size: 35px;
+    cursor: pointer;
+}
+
+.mstyle {
+    border-radius: 6px;
+    border: 1px solid #30363d;
+    background: linear-gradient(#1f242b, #161b22);
+    color: #e6edf3;
+}
+
+.thin-button {
+    padding: 0;
+    margin-top: 0.5em;
+}
+
+.transparent {
+    opacity: 0;
+    display: block;
+}
+)rawliteral";
+
 const char *serialPage PROGMEM = R"rawliteral(
 <!DOCTYPE html>
 <html lang="en">
@@ -649,137 +762,11 @@ const char *serialPage PROGMEM = R"rawliteral(
 <head>
 	<meta charset="UTF-8" />
 	<meta name="viewport" content="width=device-width, initial-scale=1" />
-	<title>6x6 Button Matrix</title>
+	<title>Laser turret - LOGS</title>
 	<!-- Bootstrap CSS -->
 	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
 		integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
-	<style>
-		body {
-			min-height: 100vh;
-			padding-top: 56px;
-			/* navbar height */
-			background: #0d1117;
-			/* dark theme */
-			color: #f8f9fa;
-			font-family: system-ui, Arial, sans-serif;
-		}
-
-		.main-wrapper {
-			min-height: calc(100vh - 56px);
-		}
-
-		span a {
-			color: inherit;
-			/* blue colors for links too */
-			text-decoration: inherit;
-			/* no underline */
-		}
-
-		.msgVerbose {
-			color: #8b949e;
-		}
-
-		.msgDebug {
-			color: #c9d1d9;
-		}
-
-		.msgInfo {
-			color: #79c0ff;
-		}
-
-		.msgWarn {
-			color: #ffab70;
-		}
-
-		.msgError {
-			color: #ff7b72;
-		}
-
-
-		#settingsContainer {
-			user-select: none;
-			-webkit-user-select: none;
-			/* Safari fa il diverso e non supporta user-select 😡 */
-			position: sticky;
-			width: 0;
-			height: 0;
-			/* set height */
-			top: 0;
-			/* stick to the top */
-			right: 0;
-			/* align to right edge */
-			margin-left: auto;
-			/* push it to the right if it's inline-block */
-			display: block;
-			/* ensures margin-left:auto works */
-			border: none;
-			overflow: visible;
-		}
-
-		.settingsPanel {
-			position: relative;
-			width: 180px;
-			right: 180px;
-			/* background: blue; */
-			display: none;
-			padding: 1em;
-			cursor: default;
-			z-index: 10;
-			border: 2px solid#51575e !important;
-		}
-
-		.settingsBtnHB {
-			position: relative;
-			top: 0;
-			right: 50px;
-			width: 50px;
-			height: 50px;
-			/* background: red; */
-			z-index: 10;
-			font-size: 40px;
-		}
-
-		.settingsBtnHB:hover+.settingsPanel,
-		.settingsPanel:hover {
-			display: block;
-			opacity: 100%;
-		}
-
-
-		.settingsBtnHB:hover {
-			width: 90px;
-			right: 90px;
-		}
-
-
-		.settingsBtn {
-			position: absolute;
-			width: 50px;
-			height: 50px;
-			right: 0;
-			z-index: 11;
-
-			font-size: 35px;
-			cursor: pointer;
-		}
-
-		.mstyle {
-			border-radius: 6px;
-			border: 1px solid #30363d;
-			background: linear-gradient(#1f242b, #161b22);
-			color: #e6edf3;
-		}
-
-		.thin-button {
-			padding: 0;
-			margin-top: 0.5em;
-		}
-
-		.transparent {
-			opacity: 0;
-			display: block;
-		}
-	</style>
+	<link rel="stylesheet" href="style.css" />
 	<style id="msgDynamicStyles"></style>
 </head>
 

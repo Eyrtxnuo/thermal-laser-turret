@@ -286,6 +286,9 @@ void setup() {
   server.on("/utils.js", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/javascript", utilsjs);
   });
+  server.on("/style.css", HTTP_GET, [](AsyncWebServerRequest *request) {
+    request->send(200, "text/css", csspage);
+  });
   server.on("/log", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/css", serialPage);
   });
