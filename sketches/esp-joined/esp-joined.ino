@@ -256,21 +256,22 @@ void setup() {
         return;
       }
         espnow_message* msg = (espnow_message*)incomingData; // Attenzione: incomingData è il buffer passato dal driver espnow, potrebbe non essere valido dopo l'uscita da questa funzione.
-        logger(LOG_INFO,"[ESP-NOW] Message received, type: " + String(msg->cmdType, HEX) + " \n");
+        String log_msg = "[ESP-NOW] Message received, type: " + String(msg->cmdType, HEX) + "; ";
         switch(msg->cmdType){
           case 1: 
             sendCmdAim(msg->movement);
-            logger(LOG_DEBUG,"Movement: " + String(msg->movement) + " \n");
+            log_msg += ("Movement: " + String(msg->movement) + " \n");
             break;
           case 2: 
-            logger(LOG_DEBUG,"[ESP-NOW] Start fire? : " + String(msg->fire) + " \n");
+            log_msg += (" Start fire? : " + String(msg->fire) + " \n");
             enumeratedFiring = msg->fire;
             break;            
           case 3: 
-            logger(LOG_DEBUG,"Autoaim?: " + String(msg->autoaim) + " \n");
+            log_msg += ("Autoaim?: " + String(msg->autoaim) + " \n");
             autoaim = msg->autoaim;
             break;
         }
+        logger(LOG_DEBUG,log_msg);
   });
   setupWireless();
   ////////////////////////////////
