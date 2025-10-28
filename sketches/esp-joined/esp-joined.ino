@@ -290,7 +290,7 @@ void setup() {
     request->send(200, "text/css", csspage);
   });
   server.on("/log", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/css", serialPage);
+    request->send(200, "text/html", serialPage);
   });
 
 
