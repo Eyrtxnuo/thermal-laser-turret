@@ -7,6 +7,7 @@
 
  
 #include <Arduino.h>
+#include <ESPAsyncWebServer.h>
 
  enum logLevel {
   LOG_DEFAULT = 0,
@@ -18,3 +19,5 @@
 };
 
 void logger(logLevel level, const String message);
+
+void registerWs(AsyncWebSocket *ws, uint8_t* header_array, int header_len);

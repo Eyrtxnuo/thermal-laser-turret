@@ -15,7 +15,7 @@
 #include <ESPAsyncWebServer.h>
 #include <ElegantOTA.h>
 
-#define RXD2 4  //non in uso, RX non è neanche collegato
+#define RXD2 4 //non in uso
 #define TXD2 7
 #define BUZZER_PIN 2
 #define LASER_PIN 3
@@ -45,9 +45,11 @@ static AsyncWebSocket ws("/ws", wsHandler.eventHandler()); // registrazione sock
 const uint8_t wsMsgHeader[] = {0x7f};  // header fisso per tutti i messaggi websocket
 const uint8_t wsMsgTypeFrame = 0x01; // identificatore per i messaggi di tipo frame
 const uint8_t wsMsgTypeTelemetry = 0x02; // identificatore per i messaggi di tipo telemetry
+const uint8_t wsMsgTypeLog = 0x03; // identificatore per i messaggi di tipo telemetry
 
 static uint8_t wsFrameHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeFrame)]; // gli header per i tipi di messaggio sono calcolati a setup (header fisso (byte) + tipo messaggio (byte))
 static uint8_t wsTelemetryHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeTelemetry)];
+static uint8_t wsLogHeader[sizeof(wsMsgHeader) + sizeof(wsMsgTypeLog)];
 
 #define WS_FRAME_HEADER_SIZE (sizeof(wsFrameHeader))
 #define WS_FRAME_HEADER_SHORTS (WS_FRAME_HEADER_SIZE + sizeof(short) - 1) / sizeof(short) // calocolo il numero di short necessari per contenere l'header (allineato a short)
@@ -276,11 +278,20 @@ void setup() {
 
 
   ////////////WEB SERVER INIT /////////////////
+
+  // static routes
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/html", html);  //html in webpage.cpp
   });
+  server.on("/utils.js", HTTP_GET, [](AsyncWebServerRequest *request) {
+    request->send(200, "text/javascript", utilsjs);
+  });
+  server.on("/log", HTTP_GET, [](AsyncWebServerRequest *request) {
+    request->send(200, "text/css", serialPage);
+  });
 
 
+  // dynamic routes
   server.on("/image", HTTP_GET, [](AsyncWebServerRequest *request) {//deprecata, troppi dati e più lenta di /dimage (Rimozione in futuro)
     String dbufs = "";
     for (int i = 0; i < IMG_H; i++) {
@@ -369,11 +380,14 @@ memcpy(wsTelemetryHeader, wsMsgHeader, sizeof(wsMsgHeader));
 memcpy(wsTelemetryHeader + sizeof(wsMsgHeader), &wsMsgTypeTelemetry, sizeof(wsMsgTypeTelemetry));
 memcpy(wsFrameHeader, wsMsgHeader, sizeof(wsMsgHeader));
 memcpy(wsFrameHeader + sizeof(wsMsgHeader), &wsMsgTypeFrame, sizeof(wsMsgTypeFrame));
+memcpy(wsLogHeader, wsMsgHeader, sizeof(wsMsgHeader));
+memcpy(wsLogHeader + sizeof(wsMsgHeader), &wsMsgTypeLog, sizeof(wsMsgTypeLog));
 ///////////////////////////////////////////////////////////////////////
 
   server.addHandler(&ws);     // registro gli handler per WebSocket
   ElegantOTA.begin(&server);  // Start ElegantOTA
   server.begin();             //Start server
+  registerWs(&ws, wsLogHeader, sizeof(wsLogHeader)); // registra il websocket per il logger
   logger(LOG_INFO,"HTTP server started");
 
   xTaskCreate(

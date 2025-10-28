@@ -54,6 +54,8 @@ const char *html PROGMEM = R"rawliteral(
 			display: flex;
 			gap: .8rem;
 			user-select: none;
+			-webkit-user-select: none;
+			/* Safari fa il diverso e non supporta user-select 😡 */
 			transition: opacity .2s ease-in-out;
 			padding: .5rem;
 			justify-content: center;
@@ -177,6 +179,8 @@ const char *html PROGMEM = R"rawliteral(
 			</div>
 		</div>
 	</main>
+
+	<script src="utils.js"></script>
 
 	<!-- Bootstrap JS -->
 	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
@@ -390,24 +394,7 @@ const char *html PROGMEM = R"rawliteral(
 			}	//	il carattere NO-BREAK SPACE obbliga il tooltip a mandare a capo quando voglio io.
 		}
 
-		function thermalColor(value) {
-			value = Math.max(0, Math.min(1, value));
-			let r = 0, g = 0, b = 0;
-			if (value < 0.33) {
-				const t = value / 0.33; // black -> blue
-				b = Math.round(255 * t);
-			} else if (value < 0.66) {
-				const t = (value - 0.33) / 0.33; // blue -> red
-				r = Math.round(255 * t);
-				b = Math.round(255 * (1 - t));
-			} else {
-				const t = (value - 0.66) / 0.34; // red -> white
-				r = 255;
-				g = Math.round(255 * t);
-				b = Math.round(255 * t);
-			}
-			return [r, g, b];
-		}
+		
 
 		// Get impostazione di mira
 		fetch("/aim")
@@ -489,71 +476,7 @@ const char *html PROGMEM = R"rawliteral(
 
 
 
-		//////////////////Reset reason decoding ////////////////////////
-		// Reset statuses from esp_system.h
-		function reasonValToCode(val) {
-			switch (val) {
-				case 0: return "RST_UNKNOWN";       	/**<0,  Reset reason can not be determined*/
-				case 1: return "RST_POWERON";       	/**<1,  Reset due to power-on event*/
-				case 2: return "RST_EXT";           	/**<2,  Reset by external pin (not applicable for ESP32)*/
-				case 3: return "RST_SW";            	/**<3,  Software reset via esp_restart*/
-				case 4: return "RST_PANIC";         	/**<4,  Software reset due to exception/panic*/
-				case 5: return "RST_INT_WDT";      	/**<5,  Reset (software or hardware) due to interrupt watchdog*/
-				case 6: return "RST_TASK_WDT";    	/**<6,  Reset due to task watchdog*/
-				case 7: return "RST_WDT";         	/**<7,  Reset due to other watchdogs*/
-				case 8: return "RST_DEEPSLEEP";  	/**<8,  Reset after exiting deep sleep mode*/
-				case 9: return "RST_BROWNOUT";  		/**<9,  Brownout reset (software or hardware)*/
-				case 10: return "RST_SDIO";       	/**<10, Reset over SDIO*/
-				case 11: return "RST_USB";        	/**<11, Reset by USB peripheral*/
-				case 12: return "RST_JTAG";      	/**<12, Reset by JTAG*/
-				case 13: return "RST_EFUSE";     	/**<13, Reset due to efuse error*/
-				case 14: return "RST_PWR_GLITCH"; 	/**<14, Reset due to power glitch detected*/
-				case 15: return "RST_CPU_LOCKUP"; 	/**<15, Reset due to CPU lock up (double exception)*/
-				default: return "NO_MEAN";       		/** Reset id not know */
-
-			}
-		}
-		function reasonValToText(val) {
-			switch (val) {
-				case 0: return "Reset reason can not be determined";
-				case 1: return "Reset due to power-on event";
-				case 2: return "Reset by external pin";
-				case 3: return "Software reset via esp_restart";
-				case 4: return "Software reset due to exception/panic";
-				case 5: return "Reset (software or hardware) due to interrupt watchdog";
-				case 6: return "Reset due to task watchdog";
-				case 7: return "Reset due to other watchdogs";
-				case 8: return "Reset after exiting deep sleep mode";
-				case 9: return "Brownout reset (software or hardware)";
-				case 10: return "Reset over SDIO (What?)";
-				case 11: return "Reset by USB peripheral";
-				case 12: return "Reset by JTAG";
-				case 13: return "Reset due to efuse error";
-				case 14: return "Reset due to power glitch detected";
-				case 15: return "Reset due to CPU lock up (double exception)";
-				default: return "Reset id not know";
-			}
-		}
-		function safeResetReason(val) {
-			switch (val) {
-				case 1:
-				case 2:
-				case 3:
-				case 8:
-				case 11:
-				case 12: return true;
-				default: return false;
-			}
-		}
-		/////////////////////////////////////////////////////////////////
-
-		function byteToUint8Array(byteArray) { // converte array di byte in Uint8Array (copia i valori in un array appena generato della dimensione giusta)
-			var uint8Array = new Uint8Array(byteArray.length);
-			for (var i = 0; i < uint8Array.length; i++) {
-				uint8Array[i] = byteArray[i];
-			}
-			return uint8Array;
-		}
+		
 
 		///// Gestione WebSocket /////
 
@@ -621,6 +544,563 @@ const char *html PROGMEM = R"rawliteral(
 						break;
 				}
 			};
+		}
+	</script>
+</body>
+
+</html>
+)rawliteral";
+
+const char *utilsjs PROGMEM = R"rawliteral(
+/*
+    Utility functions for ESP32 sketches (codice statico condiviso tra le pagine)
+*/
+
+function thermalColor(value) {
+    value = Math.max(0, Math.min(1, value));
+    let r = 0, g = 0, b = 0;
+    if (value < 0.33) {
+        const t = value / 0.33; // black -> blue
+        b = Math.round(255 * t);
+    } else if (value < 0.66) {
+        const t = (value - 0.33) / 0.33; // blue -> red
+        r = Math.round(255 * t);
+        b = Math.round(255 * (1 - t));
+    } else {
+        const t = (value - 0.66) / 0.34; // red -> white
+        r = 255;
+        g = Math.round(255 * t);
+        b = Math.round(255 * t);
+    }
+    return [r, g, b];
+}
+
+//////////////////Reset reason decoding ////////////////////////
+// Reset statuses from esp_system.h
+function reasonValToCode(val) {
+    switch (val) {
+        case 0: return "RST_UNKNOWN";       	/**<0,  Reset reason can not be determined*/
+        case 1: return "RST_POWERON";       	/**<1,  Reset due to power-on event*/
+        case 2: return "RST_EXT";           	/**<2,  Reset by external pin (not applicable for ESP32)*/
+        case 3: return "RST_SW";            	/**<3,  Software reset via esp_restart*/
+        case 4: return "RST_PANIC";         	/**<4,  Software reset due to exception/panic*/
+        case 5: return "RST_INT_WDT";      	/**<5,  Reset (software or hardware) due to interrupt watchdog*/
+        case 6: return "RST_TASK_WDT";    	/**<6,  Reset due to task watchdog*/
+        case 7: return "RST_WDT";         	/**<7,  Reset due to other watchdogs*/
+        case 8: return "RST_DEEPSLEEP";  	/**<8,  Reset after exiting deep sleep mode*/
+        case 9: return "RST_BROWNOUT";  		/**<9,  Brownout reset (software or hardware)*/
+        case 10: return "RST_SDIO";       	/**<10, Reset over SDIO*/
+        case 11: return "RST_USB";        	/**<11, Reset by USB peripheral*/
+        case 12: return "RST_JTAG";      	/**<12, Reset by JTAG*/
+        case 13: return "RST_EFUSE";     	/**<13, Reset due to efuse error*/
+        case 14: return "RST_PWR_GLITCH"; 	/**<14, Reset due to power glitch detected*/
+        case 15: return "RST_CPU_LOCKUP"; 	/**<15, Reset due to CPU lock up (double exception)*/
+        default: return "NO_MEAN";       		/** Reset id not know */
+
+    }
+}
+function reasonValToText(val) {
+    switch (val) {
+        case 0: return "Reset reason can not be determined";
+        case 1: return "Reset due to power-on event";
+        case 2: return "Reset by external pin";
+        case 3: return "Software reset via esp_restart";
+        case 4: return "Software reset due to exception/panic";
+        case 5: return "Reset (software or hardware) due to interrupt watchdog";
+        case 6: return "Reset due to task watchdog";
+        case 7: return "Reset due to other watchdogs";
+        case 8: return "Reset after exiting deep sleep mode";
+        case 9: return "Brownout reset (software or hardware)";
+        case 10: return "Reset over SDIO (What?)";
+        case 11: return "Reset by USB peripheral";
+        case 12: return "Reset by JTAG";
+        case 13: return "Reset due to efuse error";
+        case 14: return "Reset due to power glitch detected";
+        case 15: return "Reset due to CPU lock up (double exception)";
+        default: return "Reset id not know";
+    }
+}
+function safeResetReason(val) {
+    switch (val) {
+        case 1:
+        case 2:
+        case 3:
+        case 8:
+        case 11:
+        case 12: return true;
+        default: return false;
+    }
+}
+/////////////////////////////////////////////////////////////////
+
+function byteToUint8Array(byteArray) { // converte array di byte in Uint8Array (copia i valori in un array appena generato della dimensione giusta)
+    var uint8Array = new Uint8Array(byteArray.length);
+    for (var i = 0; i < uint8Array.length; i++) {
+        uint8Array[i] = byteArray[i];
+    }
+    return uint8Array;
+}
+)rawliteral";
+
+const char *serialPage PROGMEM = R"rawliteral(
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>6x6 Button Matrix</title>
+	<!-- Bootstrap CSS -->
+	<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+		integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+	<style>
+		body {
+			min-height: 100vh;
+			padding-top: 56px;
+			/* navbar height */
+			background: #0d1117;
+			/* dark theme */
+			color: #f8f9fa;
+			font-family: system-ui, Arial, sans-serif;
+		}
+
+		.main-wrapper {
+			min-height: calc(100vh - 56px);
+		}
+
+		span a {
+			color: inherit;
+			/* blue colors for links too */
+			text-decoration: inherit;
+			/* no underline */
+		}
+
+		.msgVerbose {
+			color: #8b949e;
+		}
+
+		.msgDebug {
+			color: #c9d1d9;
+		}
+
+		.msgInfo {
+			color: #79c0ff;
+		}
+
+		.msgWarn {
+			color: #ffab70;
+		}
+
+		.msgError {
+			color: #ff7b72;
+		}
+
+
+		#settingsContainer {
+			user-select: none;
+			-webkit-user-select: none;
+			/* Safari fa il diverso e non supporta user-select 😡 */
+			position: sticky;
+			width: 0;
+			height: 0;
+			/* set height */
+			top: 0;
+			/* stick to the top */
+			right: 0;
+			/* align to right edge */
+			margin-left: auto;
+			/* push it to the right if it's inline-block */
+			display: block;
+			/* ensures margin-left:auto works */
+			border: none;
+			overflow: visible;
+		}
+
+		.settingsPanel {
+			position: relative;
+			width: 180px;
+			right: 180px;
+			/* background: blue; */
+			display: none;
+			padding: 1em;
+			cursor: default;
+			z-index: 10;
+			border: 2px solid#51575e !important;
+		}
+
+		.settingsBtnHB {
+			position: relative;
+			top: 0;
+			right: 50px;
+			width: 50px;
+			height: 50px;
+			/* background: red; */
+			z-index: 10;
+			font-size: 40px;
+		}
+
+		.settingsBtnHB:hover+.settingsPanel,
+		.settingsPanel:hover {
+			display: block;
+			opacity: 100%;
+		}
+
+
+		.settingsBtnHB:hover {
+			width: 90px;
+			right: 90px;
+		}
+
+
+		.settingsBtn {
+			position: absolute;
+			width: 50px;
+			height: 50px;
+			right: 0;
+			z-index: 11;
+
+			font-size: 35px;
+			cursor: pointer;
+		}
+
+		.mstyle {
+			border-radius: 6px;
+			border: 1px solid #30363d;
+			background: linear-gradient(#1f242b, #161b22);
+			color: #e6edf3;
+		}
+
+		.thin-button {
+			padding: 0;
+			margin-top: 0.5em;
+		}
+
+		.transparent {
+			opacity: 0;
+			display: block;
+		}
+	</style>
+	<style id="msgDynamicStyles"></style>
+</head>
+
+<body class="d-flex flex-column" data-bs-theme="dark">
+	<!-- Sticky Status / Nav Bar -->
+	<nav class="navbar bg-dark fixed-top shadow-sm py-2 px-3">
+		<span class="navbar-brand mb-0 h6"><a href="/">Self aiming laser turret</a></span>
+		<div class="d-flex gap-3 small">
+			<span id="heapText" class="badge text-bg-secondary status-badge" data-bs-toggle="tooltip"
+				data-bs-title="0 / 368000 B" data-bs-placement="bottom" data-bs-animation="false">
+				Heap: <span class="heap-perc">--</span>
+
+				<div class="progress" style="display:inline-flex; width:100px; height:7px;">
+					<div id="heapProgressBar" class="progress-bar" role="progressbar" style="width:0; height:100%;">
+					</div>
+
+					<div id="maxContiguousBar" class="progress-bar" role="progressbar"
+						style="opacity: 30%;width:0; height:100%;">
+					</div>
+				</div>
+
+			</span>
+			<span id="resetText" class="badge text-bg-info status-badge" data-bs-toggle="tooltip" data-bs-title=" "
+				data-bs-placement="bottom" data-bs-animation="false">
+				Last Reset: <span class="reset-status">--</span>
+			</span>
+			<span id="coreTempText" class="badge text-bg-primary status-badge">Core: --°C</span>
+			<span id="wifiText" class="badge text-bg-success status-badge">WiFi: -- </span>
+		</div>
+	</nav>
+	<div readonly class="main-wrapper container py-2" id="consoleTextArea" style="
+    border: 1px solid;
+    margin-top: 30px;
+	min-height: calc(100vh - 56px - 60px);
+	max-height: calc(100vh - 56px - 60px);
+	border-radius: 8px;
+	box-shadow: 0 0 16px rgba(0,0,0,.6);
+	background: #161b22;
+	resize: none;
+	overflow-y: scroll;
+	font-family: monospace;
+	position: relative;
+	">
+
+		<div id="settingsContainer">
+			<div class="settingsBtnHB">
+				<div class="settingsBtn mstyle">⚙️</div>
+			</div>
+			<div class="settingsPanel mstyle">
+				<b>Settings Panel</b>
+				<br><input class="form-check-input" type="checkbox" role="switch" id="showVerboseCheckbox"
+					onchange="updateHiddenMessages()"> <label for="showVerboseCheckbox"> Hide Verbose</label>
+				<br><input class="form-check-input" type="checkbox" role="switch" id="showDebugCheckbox"
+					onchange="updateHiddenMessages()"> <label for="showDebugCheckbox"> Hide Debug</label>
+				<br><input class="form-check-input" type="checkbox" role="switch" id="showInfoCheckbox"
+					onchange="updateHiddenMessages()"> <label for="showInfoCheckbox"> Hide Info</label>
+				<br><input class="form-check-input" type="checkbox" role="switch" id="showWarnCheckbox"
+					onchange="updateHiddenMessages()"> <label for="showWarnCheckbox"> Hide Warn</label>
+				<br><input class="form-check-input" type="checkbox" role="switch" id="showErrorCheckbox"
+					onchange="updateHiddenMessages()"> <label for="showErrorCheckbox"> Hide Error</label>
+				<br><button class="btn btn-info w-100 thin-button" onclick="clearConsole()">Clear console</button>
+				<br><button class="btn btn-tertiary w-100 thin-button" onclick="downScroll()"
+					style="border: 1px solid gray;">Go to the end</button>
+			</div>
+		</div>
+		<div id="msgsContainer">
+		</div>
+
+	</div>
+
+	<script src="utils.js"></script>
+
+	<!-- Bootstrap JS -->
+	<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
+		integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
+		crossorigin="anonymous"></script>
+
+	<script>
+		//Tooltip initialization
+		const tooltipTriggerList = document.querySelectorAll('[data-bs-toggle="tooltip"]')
+		const tooltipList = [...tooltipTriggerList].map(tooltipTriggerEl => new bootstrap.Tooltip(tooltipTriggerEl))
+
+		let ws;
+		wsReconnect();
+
+		function appendLogMessage(text) {
+			let mc = document.getElementById('msgsContainer');
+			let ta = document.getElementById('consoleTextArea');
+			// Allow small tolerance to handle zoom/rounding
+			let shouldScroll = (ta.scrollTop + ta.clientHeight) >= (ta.scrollHeight - 2);
+
+			const timeStr = (new Date()).toISOString().substring(11, 23);
+			const el = document.createElement('div');
+			el.textContent = `[${timeStr}]${text}`;
+			if (text.startsWith("[DEBUG]")) {
+				el.className = "msgDebug";
+			} else if (text.startsWith("[INFO]")) {
+				el.className = "msgInfo";
+			} else if (text.startsWith("[WARN]")) {
+				el.className = "msgWarn";
+			} else if (text.startsWith("[ERROR]")) {
+				el.className = "msgError";
+			} else if (text.startsWith("[VERBOSE]")) {
+				el.className = "msgVerbose";
+			} else {
+				el.className = "msgDebug"; // default to debug
+			}
+
+			mc.append(el);
+
+			if (shouldScroll) {
+				ta.scrollTop = ta.scrollHeight;
+			}
+		}
+
+		function updateHiddenMessages() {
+			let ta = document.getElementById('consoleTextArea');
+
+			let shouldScroll = (ta.scrollTop + ta.clientHeight) >= (ta.scrollHeight - 2); //is at the bottom before change
+
+			let hideVerbose = document.getElementById('showVerboseCheckbox').checked;
+			let hideDebug = document.getElementById('showDebugCheckbox').checked;
+			let hideInfo = document.getElementById('showInfoCheckbox').checked;
+			let hideWarn = document.getElementById('showWarnCheckbox').checked;
+			let hideError = document.getElementById('showErrorCheckbox').checked;
+
+			let dyncss = document.getElementById('msgDynamicStyles');
+
+			dyncss.innerHTML = `
+                ${hideVerbose ? ".msgVerbose { display: none;}\n " : ""}
+				${hideDebug ? ".msgDebug { display:  none;}\n " : ""}
+				${hideInfo ? ".msgInfo { display: none;}\n " : ""}
+				${hideWarn ? ".msgWarn { display: none;}\n " : ""}
+				${hideError ? ".msgError { display: none;}\n " : ""}
+			`;
+
+			if (shouldScroll) { // if was at the bottom, force it back at the bottom
+				ta.scrollTop = ta.scrollHeight;
+			}
+		}
+
+		function clearConsole() {
+			let ta = document.getElementById('msgsContainer');
+			ta.innerText = "";
+		}
+
+		const btn = document.getElementsByClassName('settingsBtnHB')[0];
+		const btnAncestor = document.querySelector('#settingsContainer');
+		const container = document.querySelector('#consoleTextArea');
+		const settingsBody = document.querySelector('.settingsPanel');
+
+		let offsetY = 0;
+		let isDragging = false;
+
+		// --- Helper function to get vertical position ---
+		function getY(e) {
+			return e.touches ? e.touches[0].clientY : e.clientY;
+		}
+
+		// --- Start dragging ---
+		function startDrag(e) {
+			isDragging = true;
+			offsetY = getY(e) - btn.getBoundingClientRect().top;
+			settingsBody.classList.add('transparent');
+			//e.preventDefault(); // prevent text selection or scrolling
+		}
+
+		// --- Dragging ---
+		function onDrag(e) {
+			if (!isDragging) return;
+
+			const containerRect = container.getBoundingClientRect();
+			let newTop = getY(e) - containerRect.top - offsetY - 10;
+
+			// Constrain within container
+			newTop = Math.max(0, Math.min(newTop, container.clientHeight - btnAncestor.scrollHeight - 15));
+			btnAncestor.style.top = newTop + 'px';
+			e.preventDefault(); // prevent text selection or scrolling
+		}
+
+		// --- Stop dragging ---
+		function stopDrag() {
+			isDragging = false;
+			settingsBody.classList.remove('transparent');
+		}
+
+		// --- Mouse events ---
+		btn.addEventListener('mousedown', startDrag);
+		document.addEventListener('mousemove', onDrag);
+		document.addEventListener('mouseup', stopDrag);
+
+		// --- Touch events ---
+		btn.addEventListener('touchstart', startDrag, { passive: false });
+		document.addEventListener('touchmove', onDrag, { passive: false });
+		document.addEventListener('touchend', stopDrag);
+
+
+		function downScroll() {
+			let ta = document.getElementById('consoleTextArea');
+			ta.scrollTop = ta.scrollHeight;
+		}
+		///// Gestione WebSocket /////
+
+		let connFailedCount = 0;//se fallisce 3 volte senza mai connettersi, smette di tentare
+
+		function wsReconnect() {
+			let ta = document.getElementById('consoleTextArea');
+			ws = new WebSocket(`ws://${location.host}/ws`); // tenta di riconnettersi
+			ws.onopen = () => {
+				console.log("WebSocket connected");
+				ta.style.borderColor = ""; // colore default
+				connFailedCount = 0;
+			};
+			ws.onclose = () => {
+				console.log("WebSocket disconnected");
+				ta.style.borderColor = "#830000"; // cambia colore bordo a rosso scuro
+				connFailedCount++;
+				setTimeout(() => {
+					if (ws.readyState !== WebSocket.OPEN && ws.readyState !== WebSocket.CONNECTING && connFailedCount < 2) {
+						console.log("Reconnecting WebSocket...");
+						wsReconnect();
+					}
+				}, 3000); // tenta di riconnettersi dopo 3 secondi
+			};
+			ws.onerror = (error) => {
+				connFailedCount++;
+				console.error("WebSocket error:", error);
+				ta.style.borderColor = "#830000"; // cambia colore bordo a rosso scuro
+				setTimeout(() => {
+					if (ws.readyState !== WebSocket.OPEN && ws.readyState !== WebSocket.CONNECTING && connFailedCount < 2) {
+						console.log("Reconnecting WebSocket...");
+						wsReconnect();
+					}
+				}, 3000); // tenta di riconnettersi dopo 3 secondi
+			}
+			ws.onmessage = async (event) => {
+				let data = event.data;
+				if (!(data instanceof Blob)) {
+					console.error('Received non-binary message');
+					return; // se non è un messaggio binario, ignoro
+				}
+				if (data.size < 3) {
+					console.error('Received too small binary message');
+					return; // ignora messaggi troppo piccoli (<3 byte, header + type + almeno 1 byte di payload)
+				}
+				// Convert the Blob to an ArrayBuffer
+				data = await data.arrayBuffer();
+				let int8Array = new Uint8Array(data, 0, 2);
+				if (int8Array[0] !== 0x7f) {
+					console.error('Received message with invalid header');
+					return; // ignore invalid header
+				}
+				let msgType = int8Array[1];
+				switch (msgType) {
+					case 1:
+						// frame, ignorato nella pagina seriale
+						break;
+					case 2:
+						updateTelemetry(new TextDecoder().decode(data.slice(2))); // rimuovi header e tipo
+						break;
+					case 3:
+						appendLogMessage(new TextDecoder().decode(data.slice(2))); // aggiungi messaggio di log alla console web
+						break;
+				}
+			};
+		}
+
+		async function updateTelemetry(telemetryStr) {
+			let vals = telemetryStr.trim().split(/;/);
+			if (vals.length === 0) throw new Error('No data');
+			let coreTemp = vals[0], wifiDb = vals[1], aimState = vals[2];
+			coreTempText.textContent = `Core: ${coreTemp}°C`;
+			wifiText.textContent = `WiFi: ${wifiDb}`;
+
+			// Heap
+			const heapFree = parseInt(vals[3]);
+			const heapTotal = 327680; // valore fisso
+			const heapUsed = heapTotal - heapFree;
+			const heapPerc = Math.round((heapUsed / heapTotal) * 100);
+			const heapText = document.getElementById('heapText');
+			heapText.querySelector('.heap-perc').textContent = `${heapPerc}%`;
+			heapText.setAttribute('data-bs-title', `${heapUsed} / ${heapTotal} KB`);
+			heapText.querySelector('.progress-bar').style.width = `${heapPerc}%`;
+			if (heapPerc < 75) {
+				heapText.querySelector('.progress-bar').classList.add('text-bg-primary');
+				heapText.querySelector('.progress-bar').classList.remove('text-bg-warning', 'text-bg-danger');
+			} else if (heapPerc < 85) {
+				heapText.querySelector('.progress-bar').classList.add('text-bg-warning');
+				heapText.querySelector('.progress-bar').classList.remove('text-bg-primary', 'text-bg-danger');
+			} else {
+				heapText.querySelector('.progress-bar').classList.add('text-bg-danger');
+				heapText.querySelector('.progress-bar').classList.remove('text-bg-primary', 'text-bg-warning');
+			}
+
+			// Reset reason
+			const resetReason = vals[4] || "-1";
+			let resetCode = reasonValToCode(parseInt(resetReason));
+			let resetVerbose = reasonValToText(parseInt(resetReason));
+			const resetText = document.querySelector('#resetText');
+			const resetTextEl = resetText.querySelector('.reset-status');
+			resetTextEl.textContent = `${resetCode}`;
+			resetText.setAttribute('data-bs-title', resetVerbose);
+			const resetTooltipInstance = bootstrap.Tooltip.getInstance(resetText);
+			if (resetTooltipInstance) {
+				resetTooltipInstance.setContent({ '.tooltip-inner': resetVerbose });
+			}
+			if (safeResetReason(parseInt(resetReason))) {
+				resetText.classList.remove('text-bg-danger');
+				resetText.classList.add('text-bg-info');
+			} else {
+				resetText.classList.remove('text-bg-info');
+				resetText.classList.add('text-bg-danger');
+			}
+			// Contiguous Heap available (la barra maxContiguousBar mostra la memoria libera ma frammentata, cioè non fa parte del blocco più grande disponibile)
+			const maxBlock = parseInt(vals[5]);
+			const blockPerc = Math.max(heapPerc, 100 - Math.round((maxBlock / heapTotal) * 100));
+			document.getElementById('maxContiguousBar').style.width = `${blockPerc - heapPerc}%`;
+			const tooltipInstance = bootstrap.Tooltip.getInstance(heapText);
+			if (tooltipInstance) {
+				tooltipInstance.setContent({ '.tooltip-inner': `${heapUsed} / ${heapTotal} B Max block: ${maxBlock} B` });
+			}	//	il carattere NO-BREAK SPACE obbliga il tooltip a mandare a capo quando voglio io.
 		}
 	</script>
 </body>
