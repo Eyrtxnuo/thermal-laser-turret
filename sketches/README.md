@@ -1,6 +1,6 @@
 # Divisione del codice
 
-Il codice del progetto é diviso in 3 sezioni:
+Il codice del progetto é diviso in 3 sezioni principali:
     - arduino_base
     - esp_joined
     - ElegantOTA_modded
@@ -29,7 +29,7 @@ Le modifiche sono aggiornamenti visivi, e l'aggiunta di un tasto di reboot.
 La cartella è una libreria per ArduinoIDE necessaria per la compilazione dello sketch esp_joined.
 
 
-### Telecomando
+### [+] Telecomando
 In aggiunta c'è anche il codice per un telecomando wireless ESP-NOW nella cartella telecomando/
 Il telecomando è formato da ESP32 c3 e da un joystick 5D.
 All'avvio il telecomando disattiva la automira della torretta.
