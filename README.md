@@ -7,7 +7,7 @@
 ## Obiettivo
 Costruire un macchinario in grado di rilevare impronte termiche nella sua visuale, mirare con un puntatore laser l'oggetto caldo, e simulare dei colpi con lampeggiamenti del laser ed effetti audio da un buzzer.
 
-
+#### La documentazione completa è nella [WIKI](https://gitlab.di.unimi.it/mattia.bossi/thermal-laser-turret/-/wikis/home)
 
 ## Scelta componenti
 
