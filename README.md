@@ -31,8 +31,4 @@ Arduino Uno R3 + [Shield Arduino controllo Servo RC](https://futuranet.it/prodot
 
 ## Algoritmo di mira
 
-La mira si basa sul rilevamento dell'area più calda dell'immagine, e inviare la direzione di movimento dal centro alla scheda arduino.
-
-il rilevamento del bersaglio è calcolato su una versione sfocata dell'immagine, per rimuovere outliers.
-
-L'immagine è sfocata tramite l'applicazione di un filtro con matrice di convoluzione 5x5, e viene poi cercato il pixel con il valore più alto.
+La mira si basa sul rilevamento dell'area più calda dell'immagine. La direzione dello spostamento necessario viene calcolata e inviata alla scheda Arduino 8 volte al secondo.
