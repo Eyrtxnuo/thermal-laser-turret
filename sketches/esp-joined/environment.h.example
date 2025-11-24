@@ -13,6 +13,8 @@
 #define STA_ENABLED 1 //1 per abilitare la modalità STA (client wifi), 0 per disabilitarla
 #define STA_SSID "Wifi AP"
 #define STA_PASS "0123456789"
+#define STA_WAIT 0 //delay aspettato per la connessione STA wifi prima di continuare, in ms, 0 per non aspettare
+
 
 #define ESPNOW_ENABLED 0  //1 per abilitare il supporto alle comunicazioni ESPNOW (AP+STA+ESPNOW funziona, ma non consigliato).
 

@@ -59,24 +59,28 @@ void setupWireless() {
   //////// Modalità client WiFi /////////////////////
 #if defined(STA_ENABLED) && (STA_ENABLED == 1)
   WiFi.begin(STA_SSID, STA_PASS);
-  logger(LOG_INFO,"[STA] Connecting to WiFi: " + STA_SSID);
+  logger(LOG_INFO,"[STA] Connecting to WiFi: " + String(STA_SSID));
   // Prova la connessione per 20 secondi poi smette di aspettare (potrebbe sempre collegarsi in seguito)
   unsigned long staStart = millis();
-  while (WiFi.status() != WL_CONNECTED && millis() - staStart < 20000) {
+# if defined(STA_WAIT) && (STA_WAIT > 0)
+  while (WiFi.status() != WL_CONNECTED && millis() - staStart < STA_WAIT) {
     delay(500);
     Serial.print("."); // not via logger, not needed
     lb = !lb;
-# ifdef RGB_BUILTIN
+#  ifdef RGB_BUILTIN
     setNEOColor(lb ? 255 : 0, lb ? 136 : 0, lb ? 68 : 0);  // lampeggio aranci/off (però è bianco, non arancio, BOH)
-# else
+#  else
     digitalWrite(LED_BUILTIN, lb ? HIGH : LOW);  // LED off/on
-# endif
+#  endif
   }
   if (WiFi.status() != WL_CONNECTED) {
     logger(LOG_ERROR,"\n[STA] WiFi connection timed out. Continuing in AP mode only.");
   } else {
     logger(LOG_INFO,"\n[STA] WiFi connected. IP: " + WiFi.localIP().toString());
   }
+# else
+  logger(LOG_VERBOSE,"[STA] Non blocking connection, connect event wont be logged");
+# endif
 #endif
 
 
