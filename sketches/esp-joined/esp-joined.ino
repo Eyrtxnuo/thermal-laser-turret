@@ -284,14 +284,35 @@ void setup() {
   server.on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/html", html);  //html in webpage.cpp
   });
+  server.on("/log", HTTP_GET, [](AsyncWebServerRequest *request) {
+    request->send(200, "text/html", serialPage);
+  });
   server.on("/utils.js", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/javascript", utilsjs);
   });
   server.on("/style.css", HTTP_GET, [](AsyncWebServerRequest *request) {
     request->send(200, "text/css", csspage);
   });
-  server.on("/log", HTTP_GET, [](AsyncWebServerRequest *request) {
-    request->send(200, "text/html", serialPage);
+   // Bootstrap compressed files
+  server.on("/bs/bootstrap.min.css", HTTP_GET, [](AsyncWebServerRequest *request) {
+    #if defined(ASYNCWEBSERVER_VERSION) && ASYNCWEBSERVER_VERSION_MAJOR > 2  // Codice da ElegantOTA
+      AsyncWebServerResponse *response = request->beginResponse(200, "text/css", bootstrap_css_gz, sizeof(bootstrap_css_gz));
+    #else
+      AsyncWebServerResponse *response = request->beginResponse_P(200, "text/css", bootstrap_css_gz, sizeof(bootstrap_css_gz));
+    #endif
+    response->addHeader("Content-Encoding", "gzip");
+    response->addHeader("Cache-Control", "public, max-age=31536000, immutable");
+    request->send(response);
+  });
+  server.on("/bs/bootstrap.bundle.min.js", HTTP_GET, [](AsyncWebServerRequest *request) {
+    #if defined(ASYNCWEBSERVER_VERSION) && ASYNCWEBSERVER_VERSION_MAJOR > 2  // Codice da ElegantOTA
+      AsyncWebServerResponse *response = request->beginResponse(200, "application/javascript", bootstrap_bundle_js_gz, sizeof(bootstrap_bundle_js_gz));
+    #else
+      AsyncWebServerResponse *response = request->beginResponse_P(200, "application/javascript", bootstrap_bundle_js_gz, sizeof(bootstrap_bundle_js_gz));
+    #endif
+    response->addHeader("Content-Encoding", "gzip");
+    response->addHeader("Cache-Control", "public, max-age=31536000, immutable");
+    request->send(response);
   });
 
 
