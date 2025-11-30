@@ -50,11 +50,3 @@ void calcMapFrame(float* frame, byte* map, float treshold);
 
 
 float frameTreshold(float* frame);
-
-
-/////// QuickSelect code //////////////////////
-void swap(float* a, float* b);
-
-void threeWayPartition(float arr[], int l, int r, int& equal_start, int& equal_end);
-
-float kthSmallest(float arr[], int l, int r, int k);

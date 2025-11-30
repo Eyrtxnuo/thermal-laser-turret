@@ -490,7 +490,7 @@ void loop() {
     return;
   }
 
-  logger(LOG_VERBOSE,"Frame");
+  //logger(LOG_VERBOSE,"Frame");//overload line
 
   ////////FRAME ELABORATION//////////
 
@@ -513,26 +513,28 @@ void loop() {
   ////////////////////////////////////
 
   //////// WEBSOCKET FRAME DELIVERY //////////
-  if(heap_caps_get_largest_free_block(0)<60000 ){ // se non c'è abbastanza heap contiguo, salta la trasmissione del frame (aspetta che qualcosa si liberi, cerca di evitare frammentazione sotto i 60000 byte)
-    logger(LOG_WARN, "Not a lot of contiguous free heap, skipping ws broadcast");
-  }else{
-    if(ws.count() > 0){ // solo se c'è almeno un client connesso
-      static short cnvrtImg[IMG_W * IMG_H + WS_FRAME_HEADER_SHORTS + 1]; // header (allineato a short) + frame type (short) + immagine convertita
-      static byte mapImg[IMG_W * IMG_H + 2 + (WS_FRAME_HEADER_SHORTS + 1)*sizeof(short)]; // header (allineato a short) + frame type (short) + 2 byte treshold + mappa
-      if(!sendMap){
-        //frame termico
-        calcFixedFrame(frame, cnvrtImg + WS_FRAME_HEADER_SHORTS + 1); // chiama funzione che converte il frame in fixed point (passo puntatore dopo l'header e il tipo di messaggio)
+  if(fc++ % 1 == 0){ // possibile regolare la frequenza dei frame ws. 
+    if(heap_caps_get_largest_free_block(0)<60000 ){ // se non c'è abbastanza heap contiguo, salta la trasmissione del frame (aspetta che qualcosa si liberi, cerca di evitare frammentazione sotto i 60000 byte)
+      logger(LOG_WARN, "Not a lot of contiguous free heap, skipping ws broadcast");
+    }else{
+      if(ws.count() > 0){ // solo se c'è almeno un client connesso
+        static short cnvrtImg[IMG_W * IMG_H + WS_FRAME_HEADER_SHORTS + 1]; // header (allineato a short) + frame type (short) + immagine convertita
+        static byte mapImg[IMG_W * IMG_H + 2 + (WS_FRAME_HEADER_SHORTS + 1)*sizeof(short)]; // header (allineato a short) + frame type (short) + 2 byte treshold + mappa
+        if(!sendMap){
+          //frame termico
+          calcFixedFrame(frame, cnvrtImg + WS_FRAME_HEADER_SHORTS + 1); // chiama funzione che converte il frame in fixed point (passo puntatore dopo l'header e il tipo di messaggio)
 
-        memcpy(cnvrtImg, wsFrameHeader, sizeof(wsFrameHeader)); // copia l'header all'inizio del buffer
-        cnvrtImg[WS_FRAME_HEADER_SHORTS] = (short)1; // copia il tipo di messaggio subito dopo l'header, allineato a short: 1 = frame termico, 2 = mappa pixel
-        ws.binaryAll((uint8_t*)cnvrtImg, sizeof(cnvrtImg));  //broadcast the frame to all connected clients
-      }else{
-        // mappa
-        calcMapFrame(frame, mapImg + (WS_FRAME_HEADER_SHORTS + 1)*sizeof(short), background_treshold+FIXED_TRESHOLD_OFFSET); // mappa stato pixel (passo puntatore dopo l'header e il tipo di messaggio)
+          memcpy(cnvrtImg, wsFrameHeader, sizeof(wsFrameHeader)); // copia l'header all'inizio del buffer
+          cnvrtImg[WS_FRAME_HEADER_SHORTS] = (short)1; // copia il tipo di messaggio subito dopo l'header, allineato a short: 1 = frame termico, 2 = mappa pixel
+          ws.binaryAll((uint8_t*)cnvrtImg, sizeof(cnvrtImg));  //broadcast the frame to all connected clients
+        }else{
+          // mappa
+          calcMapFrame(frame, mapImg + (WS_FRAME_HEADER_SHORTS + 1)*sizeof(short), background_treshold+FIXED_TRESHOLD_OFFSET); // mappa stato pixel (passo puntatore dopo l'header e il tipo di messaggio)
 
-        memcpy(mapImg, wsFrameHeader, sizeof(wsFrameHeader)); // copia l'header all'inizio del buffer
-        *((short*)&mapImg[WS_FRAME_HEADER_SHORTS*2]) = (short)2; // copia il tipo di messaggio subito dopo l'header, allineato a short: 1 = frame termico, 2 = mappa pixel
-        ws.binaryAll((uint8_t*)mapImg, sizeof(mapImg));  //broadcast the map to all connected clients
+          memcpy(mapImg, wsFrameHeader, sizeof(wsFrameHeader)); // copia l'header all'inizio del buffer
+          *((short*)&mapImg[WS_FRAME_HEADER_SHORTS*2]) = (short)2; // copia il tipo di messaggio subito dopo l'header, allineato a short: 1 = frame termico, 2 = mappa pixel
+          ws.binaryAll((uint8_t*)mapImg, sizeof(mapImg));  //broadcast the map to all connected clients
+        }
       }
     }
   }
