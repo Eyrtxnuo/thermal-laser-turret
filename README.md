@@ -1,6 +1,6 @@
 # Thermal laser turret
 
-[[https://gitlab.di.unimi.it/mattia.bossi/thermal-laser-turret/-/raw/main/images/turret.jpg]]
+![Turret image](images/turret.jpg)
 
 
 
